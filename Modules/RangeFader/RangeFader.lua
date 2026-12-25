@@ -26,6 +26,19 @@ function PitBull4_RangeFader:OnEnable()
 	self:ScheduleRepeatingTimer("UpdateNonWacky", 0.7)
 end
 
+function PitBull4_RangeFader:UpdateNonWacky()
+	for frame in PitBull4:IterateNonWackyFrames() do
+		if frame:IsVisible() and frame.unit and self:GetLayoutDB(frame).enabled then
+			self:Update(frame)
+		end
+	end
+	for frame in PitBull4:IterateWackyFrames() do
+		if frame.best_unit and frame:IsVisible() and frame.unit and self:GetLayoutDB(frame).enabled then
+			self:Update(frame)
+		end
+	end
+end
+
 local enemy_spells = {}
 local long_enemy_spells = {}
 local pet_spells = {}
@@ -161,7 +174,7 @@ local function pet_is_in_range(unit)
 end
 
 local function enemy_is_in_range(unit)
-	if SafeBoolean(CheckInteractDistance(unit, 2), false) then
+	if not InCombatLockdown() and SafeBoolean(CheckInteractDistance(unit, 2), false) then
 		return true
 	end
 
@@ -197,6 +210,9 @@ end
 
 function PitBull4_RangeFader:GetOpacity(frame)
 	local unit = frame.unit
+	if not unit then
+		return 1
+	end
 	local db = self:GetLayoutDB(frame)
 	local check_method = db.check_method
 

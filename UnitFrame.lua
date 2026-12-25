@@ -751,6 +751,7 @@ function UnitFrame:Rename(name)
 	_G[new_frame_name] = self
 	self.classification = name
 end
+UnitFrame.Rename = PitBull4:OutOfCombatWrapper(UnitFrame.Rename)
 
 local LibSharedMedia = LibStub("LibSharedMedia-3.0", true)
 local DEFAULT_FONT, DEFAULT_FONT_SIZE = ChatFontNormal:GetFont()
@@ -882,7 +883,7 @@ end
 -- on restricted maps. A local revision token keeps PitBull4's internal caches
 -- fresh while the real GUID remains nil and is never compared or indexed.
 function UnitFrame:UpdateProtectedUnit(update)
-	local force_new_identity = update == true
+	local force_new_identity = update == true or (self.is_wacky and update ~= false)
 	if self.unit_identity_token ~= nil and not force_new_identity then
 		return
 	end

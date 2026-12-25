@@ -1687,6 +1687,7 @@ function PitBull4:OnProfileChanged()
 	PitBull4.Options.OnProfileChanged()
 	LibStub("AceConfigRegistry-3.0"):NotifyChange("PitBull4")
 end
+PitBull4.OnProfileChanged = PitBull4:OutOfCombatWrapper(PitBull4.OnProfileChanged)
 
 function PitBull4:OnNewProfile()
 	db.profile.layouts[L["Normal"]].exists = true
@@ -1824,12 +1825,18 @@ timerFrame:SetScript("OnUpdate",function(self, elapsed)
 	if num_wacky_frames <= 0 then return end
 	wacky_update_rate = 0.15 / num_wacky_frames
 	timer = timer + elapsed
+	if timer > 0.15 then
+		timer = 0.15
+	end
 	while timer > wacky_update_rate do
+		if current_wacky_frame and not wacky_frames[current_wacky_frame] then
+			current_wacky_frame = nil
+		end
 		current_wacky_frame = next(wacky_frames, current_wacky_frame)
 		if not current_wacky_frame then
 			current_wacky_frame = next(wacky_frames, current_wacky_frame)
 		end
-		local unit = current_wacky_frame.unit
+		local unit = current_wacky_frame and current_wacky_frame.unit
 		if unit and current_wacky_frame:IsVisible() then
 			current_wacky_frame:UpdateGUID(UnitGUID(unit))
 		end
@@ -2059,13 +2066,31 @@ StateHeader:WrapScript(StateHeader, "OnAttributeChanged", [[
     -- frames that we're removing.
     if state and groups[value] and header:GetAttribute(state) then
       header:Show()
+      if header:GetAttribute("pb4-enemy") then
+        local children = newtable(header:GetChildren())
+        for i=1,#children do
+          local child = children[i]
+          local saved_unit = child:GetAttribute("pb4-unit")
+          if saved_unit and not child:GetAttribute("unit") then
+            child:SetAttribute("unit", saved_unit)
+          end
+        end
+      end
     else
       header:Hide()
       -- Wipe the unit id off the child frames so the hidden frames
       -- are ignored by the unit watch system.
       local children = newtable(header:GetChildren())
+      local is_enemy = header:GetAttribute("pb4-enemy")
       for i=1,#children do
-        children[i]:SetAttribute("unit", nil)
+        local child = children[i]
+        if is_enemy then
+          local u = child:GetAttribute("unit")
+          if u then
+            child:SetAttribute("pb4-unit", u)
+          end
+        end
+        child:SetAttribute("unit", nil)
       end
     end
   else
@@ -2073,13 +2098,31 @@ StateHeader:WrapScript(StateHeader, "OnAttributeChanged", [[
     for _, header in pairs(groups) do
       if header:GetAttribute(state) then
         header:Show()
+        if header:GetAttribute("pb4-enemy") then
+          local children = newtable(header:GetChildren())
+          for i=1,#children do
+            local child = children[i]
+            local saved_unit = child:GetAttribute("pb4-unit")
+            if saved_unit and not child:GetAttribute("unit") then
+              child:SetAttribute("unit", saved_unit)
+            end
+          end
+        end
       else
         header:Hide()
         -- Wipe the unit id off the child frames so the hidden frames
         -- are ignored by the unit watch system.
         local children = newtable(header:GetChildren())
+        local is_enemy = header:GetAttribute("pb4-enemy")
         for i=1,#children do
-          children[i]:SetAttribute("unit", nil)
+          local child = children[i]
+          if is_enemy then
+            local u = child:GetAttribute("unit")
+            if u then
+              child:SetAttribute("pb4-unit", u)
+            end
+          end
+          child:SetAttribute("unit", nil)
         end
       end
     end

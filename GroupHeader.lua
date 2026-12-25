@@ -884,25 +884,37 @@ end
 -- utility function for ApplyConfigModeState, it doctors
 -- up some data so don't reuse this elsewhere
 local function get_group_roster_info(super_unit_group, index)
+	local SafeString = PitBull4.Utils.SafeString
+	local SafeNumber = PitBull4.Utils.SafeNumber
+	local SafeBoolean = PitBull4.Utils.SafeBoolean
 	local _, unit, name, subgroup, class_name, role, server, assigned_role
 	if super_unit_group == "raid" then
 		unit = "raid"..index
 		name, _, subgroup, _, _, class_name, _, _, _, role, _, assigned_role = GetRaidRosterInfo(index)
+		name = SafeString(name)
+		subgroup = SafeNumber(subgroup, 0)
+		class_name = SafeString(class_name)
+		role = SafeString(role)
+		assigned_role = SafeString(assigned_role)
 	elseif super_unit_group == "boss" then
 		unit = "boss"..index
 		if UnitExists(unit) then
-			name = UnitName(unit)
+			name = SafeString(UnitName(unit))
 			_, class_name = UnitClass(unit)
+			class_name = SafeString(class_name)
 			subgroup = 1
 		end
 	elseif super_unit_group == "arena" then
 		unit = "arena"..index
 		if UnitExists(unit) then
 			name, server = UnitName(unit)
-			if server and server ~= "" then
+			name = SafeString(name)
+			server = SafeString(server)
+			if name and server and server ~= "" then
 				name = name.."-"..server
 			end
 			_, class_name = UnitClass(unit)
+			class_name = SafeString(class_name)
 			subgroup = 1
 		end
 	else
@@ -913,20 +925,23 @@ local function get_group_roster_info(super_unit_group, index)
 		end
 		if UnitExists(unit) then
 			name, server = UnitName(unit)
-			if server and server ~= "" then
+			name = SafeString(name)
+			server = SafeString(server)
+			if name and server and server ~= "" then
 				name = name.."-"..server
 			end
 			_, class_name = UnitClass(unit)
+			class_name = SafeString(class_name)
 			-- The UnitInParty and UnitInRaid checks are an ugly workaround for thee
 			-- You are not in a party bug that Blizzard created.
 			if not PitBull4.leaving_world and (UnitInParty(unit) or UnitInRaid(unit)) then
-				if GetPartyAssignment("MAINTANK", unit) then
+				if SafeBoolean(GetPartyAssignment("MAINTANK", unit), false) then
 					role = "MAINTANK"
-				elseif GetPartyAssignment("MAINASSIST", unit) then
+				elseif SafeBoolean(GetPartyAssignment("MAINASSIST", unit), false) then
 					role = "MAINASSIST"
 				end
 			end
-			assigned_role = UnitGroupRolesAssigned(unit)
+			assigned_role = SafeString(UnitGroupRolesAssigned(unit))
 			subgroup = 1
 		end
 	end
@@ -1220,6 +1235,7 @@ function GroupHeader:ApplyConfigModeState()
 		local old_unit = frame:GetAttribute("unit")
 		local unit = sorting_table[i]
 		frame:SetAttribute("unit", unit)
+		frame:SetAttribute("pb4-unit", unit)
 		if old_unit ~= unit then
 			frame:Update()
 		end
@@ -1457,6 +1473,7 @@ function GroupHeader:Rename(name)
 		frame.classification = name
 	end
 end
+GroupHeader.Rename = PitBull4:OutOfCombatWrapper(GroupHeader.Rename)
 
 function GroupHeader:ClearFrames()
 	-- Clears the frames over a 10 minute period.  Starting from the
@@ -1896,6 +1913,7 @@ function PitBull4:ConvertIntoGroupHeader(header)
 		header:SetAttribute("initialConfigFunction", initialConfigFunction)
 	else
 		-- enemy groups are not run from a SecureGroupHeader
+		header:SetAttribute("pb4-enemy", true)
 		header:SetScript("OnEvent", header_OnEvent)
 	end
 
@@ -1998,6 +2016,7 @@ function GroupHeader:ConfigureChildren()
 
 		local unit = sorting_table[i]
 		frame:SetAttribute("unit", unit)
+		frame:SetAttribute("pb4-unit", unit)
 
 		local classification_db = frame.classification_db
 		if classification_db then

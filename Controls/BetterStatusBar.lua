@@ -1357,6 +1357,8 @@ function LiveStatusBar:GetTexture()
 end
 function LiveStatusBar:GetValue()
     if self.public_values then return self.public_bar:GetValue() end
+    -- Native values may be secret numbers (cannot divide by maximum here);
+    -- GetNativeValue modules already use [0, 1], and LiveStatusBar callers do not call GetValue().
     return self.__native_GetValue(self)
 end
 function LiveStatusBar:SetValue(value)
@@ -1461,6 +1463,8 @@ function LiveStatusBar:SetDeficit(deficit)
     if self.deficit == deficit then return end
     self.deficit = deficit
     self.public_bar:SetDeficit(deficit)
+    -- Native path applies deficit via raw_module:GetNativeValue(frame, deficit) (reverse curve),
+    -- keeping __native_SetReverseFill dedicated to self.reverse.
     if not self.public_values then live_native_values(self) end
 end
 function LiveStatusBar:GetDeficit()

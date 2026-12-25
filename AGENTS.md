@@ -22,4 +22,5 @@ Fork of PitBull4 (`forever-v1` branch) ported for **WoW Forever** (`Wow.exe` `1.
 - **Mandatory:** Future agents **MUST** update `Docs/ARCHITECTURE.md` and `Docs/MODULES.md` whenever changing file structure, core APIs, or module statuses in `modules_Camelot.xml`.
 - [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) — Load order, core APIs, Compat/secret-value rules, `UnitFrame`/`GroupHeader` lifecycle, `ModuleHandling/`, `Aura`, `LuaTexts`, and `Options`.
 - [Docs/MODULES.md](Docs/MODULES.md) — Complete catalog of all `Modules/` directories and their active/commented status in `modules_Camelot.xml`.
+- [Docs/STANDARDS.md](Docs/STANDARDS.md) — Engineering checklist for secret values, combat lockdown/taint, raid/PvP performance, and code style.
 - [../PROJECT_HANDOFF.md](../PROJECT_HANDOFF.md) — Game/SavedVariables paths, commit history, and port workflow.

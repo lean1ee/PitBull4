@@ -4,8 +4,9 @@ local L = PitBull4.L
 
 local UnitGetTotalAbsorbs = _G.UnitGetTotalAbsorbs or nil  -- XXX UnitGetTotalAbsorbs was added in MoP but classic doesn't have the API?
 
-local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 local SafeNumber = PitBull4.Utils.SafeNumber
+local SafeString = PitBull4.Utils.SafeString
 local FrameHasUnit = PitBull4.Utils.FrameHasUnit
 local UnitGetIncomingHeals = _G.UnitGetIncomingHeals
 
@@ -45,14 +46,92 @@ local function clamp(value, min, max)
 end
 
 
+local function reset_bar_cache(bar)
+	bar._vh_orientation = nil
+	bar._vh_point = nil
+	bar._vh_attach = nil
+	bar._vh_attach_frame = nil
+	bar._vh_size = nil
+	bar._vh_value = nil
+	bar._vh_extra_value = nil
+	bar._vh_extra2_value = nil
+end
+
+local function set_bar_values(bar, normal_val, extra_val, extra2_val)
+	if bar._vh_value ~= normal_val then
+		bar._vh_value = normal_val
+		bar:SetValue(normal_val)
+	end
+	if bar._vh_extra_value ~= extra_val then
+		bar._vh_extra_value = extra_val
+		bar:SetExtraValue(extra_val)
+	end
+	if bar._vh_extra2_value ~= extra2_val then
+		bar._vh_extra2_value = extra2_val
+		bar:SetExtra2Value(extra2_val)
+	end
+end
+
+local function anchor_bar(bar, health_bar, orientation, deficit, reverse)
+	local point, attach, attach_frame, size
+	if orientation == "HORIZONTAL" then
+		point, attach = "LEFT", "RIGHT"
+		size = health_bar:GetWidth()
+	else
+		point, attach = "BOTTOM", "TOP"
+		size = health_bar:GetHeight()
+	end
+
+	if deficit then
+		point, attach = attach, point
+		attach_frame = health_bar.bg or health_bar
+	else
+		attach_frame = health_bar.fg or health_bar
+	end
+
+	if reverse then
+		point, attach = REVERSE_POINT[point], REVERSE_POINT[attach]
+	end
+
+	if bar._vh_orientation == orientation
+		and bar._vh_point == point
+		and bar._vh_attach == attach
+		and bar._vh_attach_frame == attach_frame
+		and bar._vh_size == size then
+		return
+	end
+
+	bar._vh_orientation = orientation
+	bar._vh_point = point
+	bar._vh_attach = attach
+	bar._vh_attach_frame = attach_frame
+	bar._vh_size = size
+
+	bar:ClearAllPoints()
+	if orientation == "HORIZONTAL" then
+		bar:SetWidth(size)
+		bar:SetHeight(0)
+		bar:SetPoint("TOP", health_bar, "TOP")
+		bar:SetPoint("BOTTOM", health_bar, "BOTTOM")
+	else
+		bar:SetHeight(size)
+		bar:SetWidth(0)
+		bar:SetPoint("LEFT", health_bar, "LEFT")
+		bar:SetPoint("RIGHT", health_bar, "RIGHT")
+	end
+	bar:SetPoint(point, attach_frame, attach)
+end
+
 local function get_or_create_bar(frame, health_bar)
 	local bar = frame.VisualHeal
 	if bar and bar:GetParent() ~= health_bar then
+		reset_bar_cache(bar)
 		frame.VisualHeal = bar:Delete()
 		bar = nil
 	end
 	if not bar then
 		bar = PitBull4.Controls.MakeBetterStatusBar(health_bar)
+		reset_bar_cache(bar)
 		frame.VisualHeal = bar
 		bar:SetBackgroundAlpha(0)
 	end
@@ -65,9 +144,7 @@ function PitBull4_VisualHeal:ShowExampleFrame(frame, health_bar)
 	bar:SetOrientation(health_bar.orientation)
 	bar:SetReverse(false)
 	bar:SetDeficit(false)
-	bar:SetValue(0.18)
-	bar:SetExtraValue(0.12)
-	bar:SetExtra2Value(0.10)
+	set_bar_values(bar, 0.18, 0.12, 0.10)
 
 	local db = self.db.profile.global
 	local r, g, b, a = unpack(db.incoming_color)
@@ -80,20 +157,7 @@ function PitBull4_VisualHeal:ShowExampleFrame(frame, health_bar)
 	bar:SetExtra2Color(r3, g3, b3)
 	bar:SetExtra2Alpha(a3)
 
-	bar:ClearAllPoints()
-	if health_bar.orientation == "HORIZONTAL" then
-		bar:SetWidth(health_bar:GetWidth())
-		bar:SetHeight(0)
-		bar:SetPoint("TOP", health_bar, "TOP")
-		bar:SetPoint("BOTTOM", health_bar, "BOTTOM")
-		bar:SetPoint("LEFT", health_bar.fg or health_bar, "RIGHT")
-	else
-		bar:SetHeight(health_bar:GetHeight())
-		bar:SetWidth(0)
-		bar:SetPoint("LEFT", health_bar, "LEFT")
-		bar:SetPoint("RIGHT", health_bar, "RIGHT")
-		bar:SetPoint("BOTTOM", health_bar.fg or health_bar, "TOP")
-	end
+	anchor_bar(bar, health_bar, health_bar.orientation, false, false)
 
 	return true
 end
@@ -143,10 +207,10 @@ local function get_prediction_values(unit)
 	local absorbs = 0
 
 	if max_health > 0 then
-		current = current_health / max_health
-		others = (incoming_all - incoming_player) / max_health
-		player = incoming_player / max_health
-		absorbs = incoming_absorbs / max_health
+		current = math.max(0, current_health / max_health)
+		others = math.max(0, (incoming_all - incoming_player) / max_health)
+		player = math.max(0, incoming_player / max_health)
+		absorbs = math.max(0, incoming_absorbs / max_health)
 	end
 
 	return incoming_player, incoming_all, incoming_absorbs, max_health, current, others, player, absorbs
@@ -191,21 +255,20 @@ function PitBull4_VisualHeal:UpdateFrame(frame)
 
 	-- If the user has selected to not show overheal we make sure to not set a value that goes beyond 100%.
 	if not show_overheal and ((others_percent+current_percent) > 1) then
-		others_percent = 1 - current_percent
+		others_percent = math.max(0, 1 - current_percent)
 	end
 
-	bar:SetValue(math.min(others_percent, 1))
+	local normal_val = math.min(others_percent, 1)
 
 	if not show_overheal and ((player_percent+others_percent+current_percent) > 1) then
-		player_percent = 1 - (others_percent+current_percent)
+		player_percent = math.max(0, 1 - (others_percent+current_percent))
 	end
-
-	bar:SetExtraValue(player_percent)
 
 	if not show_overabsorb and ((player_percent+others_percent+current_percent+absorb_percent) > 1) then
-		absorb_percent = 1 - (player_percent+others_percent+current_percent)
+		absorb_percent = math.max(0, 1 - (player_percent+others_percent+current_percent))
 	end
-	bar:SetExtra2Value(absorb_percent)
+
+	set_bar_values(bar, normal_val, player_percent, absorb_percent)
 
 	bar:SetTexture(health_bar:GetTexture())
 
@@ -216,34 +279,7 @@ function PitBull4_VisualHeal:UpdateFrame(frame)
 	bar:SetReverse(deficit ~= reverse)
 	bar:SetDeficit(false)
 
-	bar:ClearAllPoints()
-	local point, attach, attach_frame
-	if orientation == "HORIZONTAL" then
-		point, attach = "LEFT", "RIGHT"
-		bar:SetWidth(health_bar:GetWidth())
-		bar:SetHeight(0)
-		bar:SetPoint("TOP", health_bar, "TOP")
-		bar:SetPoint("BOTTOM", health_bar, "BOTTOM")
-	else
-		point, attach = "BOTTOM", "TOP"
-		bar:SetHeight(health_bar:GetHeight())
-		bar:SetWidth(0)
-		bar:SetPoint("LEFT", health_bar, "LEFT")
-		bar:SetPoint("RIGHT", health_bar, "RIGHT")
-	end
-
-	if deficit then
-		point, attach = attach, point
-		attach_frame = health_bar.bg
-	else
-		attach_frame = health_bar.fg
-	end
-
-	if reverse then
-		point, attach = REVERSE_POINT[point], REVERSE_POINT[attach]
-	end
-
-	bar:SetPoint(point, attach_frame, attach)
+	anchor_bar(bar, health_bar, orientation, deficit, reverse)
 
 	local db = self.db.profile.global
 
@@ -286,16 +322,19 @@ function PitBull4_VisualHeal:UpdateFrame(frame)
 end
 
 function PitBull4_VisualHeal:UNIT_HEAL_PREDICTION(_, unit)
+	unit = SafeString(unit)
 	if not unit then return end
 	self:UpdateForUnitID(unit)
 end
 
 function PitBull4_VisualHeal:ClearFrame(frame)
-	if not frame.VisualHeal then
+	local bar = frame.VisualHeal
+	if not bar then
 		return false
 	end
 
-	frame.VisualHeal = frame.VisualHeal:Delete()
+	reset_bar_cache(bar)
+	frame.VisualHeal = bar:Delete()
 	return true
 end
 
