@@ -14,8 +14,72 @@ local ShouldUnitAuraInstanceBeSecret = C_Secrets and C_Secrets.ShouldUnitAuraIns
 local issecrettable = _G.issecrettable
 local canaccesstable = _G.canaccesstable
 local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
+local SafeString = PitBull4.Utils.SafeString
 local pcall = _G.pcall
 local MAX_AURA_SCAN_INDEX = 255
+
+local KNOWN_DISPEL_TYPES = {
+	Magic = true,
+	Curse = true,
+	Disease = true,
+	Poison = true,
+	Enrage = true,
+}
+
+local function SafeDispelName(value)
+	local dispel_name = SafeString(value)
+	if dispel_name == nil then
+		return nil
+	end
+	if dispel_name == "" then
+		return "Enrage"
+	end
+	if KNOWN_DISPEL_TYPES[dispel_name] then
+		return dispel_name
+	end
+	return nil
+end
+PitBull4_Aura.SafeDispelName = SafeDispelName
+
+local function IsAuraMine(entry)
+	return entry and entry.isFromPlayerOrPlayerPet and true or false
+end
+PitBull4_Aura.IsAuraMine = IsAuraMine
+
+function PitBull4_Aura.NormalizeAuraEntry(entry, index, set_consolidate)
+	entry.index = index
+	entry.name = SafeString(entry.name)
+	entry.spellId = SafeNumber(entry.spellId)
+	entry.auraInstanceID = SafeNumber(entry.auraInstanceID)
+	entry.applications = SafeNumber(entry.applications)
+	entry.duration = SafeNumber(entry.duration)
+	entry.expirationTime = SafeNumber(entry.expirationTime)
+	entry.timeMod = SafeNumber(entry.timeMod) or 1
+	entry.isHelpful = SafeBoolean(entry.isHelpful)
+	entry.isHarmful = SafeBoolean(entry.isHarmful)
+	entry.isStealable = SafeBoolean(entry.isStealable)
+	entry.isRaid = SafeBoolean(entry.isRaid)
+	entry.canApplyAura = SafeBoolean(entry.canApplyAura)
+	entry.isBossAura = SafeBoolean(entry.isBossAura)
+	local is_from_player = SafeBoolean(entry.isFromPlayerOrPlayerPet)
+	entry.isFromPlayerOrPlayerPet = is_from_player
+	entry.nameplateShowPersonal = SafeBoolean(entry.nameplateShowPersonal)
+	entry.nameplateShowAll = SafeBoolean(entry.nameplateShowAll)
+	entry.isNameplateOnly = SafeBoolean(entry.isNameplateOnly)
+	entry.canActivePlayerDispel = SafeBoolean(entry.canActivePlayerDispel)
+	entry.isTankRoleAura = SafeBoolean(entry.isTankRoleAura)
+	entry.isDPSRoleAura = SafeBoolean(entry.isDPSRoleAura)
+	entry.isHealerRoleAura = SafeBoolean(entry.isHealerRoleAura)
+	entry.sourceUnit = is_from_player and "player" or nil
+	entry.dispelName = SafeDispelName(entry.dispelName)
+
+	if set_consolidate then
+		entry.shouldConsolidate = SafeBoolean(entry.shouldConsolidate, false)
+	end
+
+	return entry
+end
 
 local function query_will_be_secret(predicate, ...)
 	if not predicate then

@@ -7,7 +7,7 @@ local DEBUG = PitBull4.DEBUG
 local expect = PitBull4.expect
 local new, del = PitBull4.new, PitBull4.del
 local FrameHasUnit = PitBull4.Utils.FrameHasUnit
-local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+local SafeNumber = PitBull4.Utils.SafeNumber
 
 --
 -- Shared code between bar and bar_provider modules.
@@ -23,24 +23,8 @@ local FRIENDLY_REACTION = 5
 local pcall = _G.pcall
 local scrubsecretvalues = _G.scrubsecretvalues
 local issecretvalue = _G.issecretvalue
-local tonumber = _G.tonumber
-local type = _G.type
-
-local function safe_plain_number(value)
-	if not IsValueAccessible(value) then
-		return nil
-	end
-	if type(value) == "number" then
-		return value
-	elseif type(value) == "string" then
-		return tonumber(value)
-	end
-
-	return nil
-end
-
 local function clamp_zero_to_one(value)
-	local numeric = safe_plain_number(value)
+	local numeric = SafeNumber(value)
 	if numeric == nil or numeric ~= numeric then
 		return nil
 	end
@@ -86,7 +70,7 @@ local function call_value_function(self, frame, bar_db)
 		return nil, nil, nil
 	end
 
-	extra = safe_plain_number(extra)
+	extra = SafeNumber(extra)
 	if not extra or extra <= 0 or extra ~= extra then -- NaN
 		return value, nil, icon
 	end

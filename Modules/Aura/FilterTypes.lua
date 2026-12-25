@@ -22,31 +22,8 @@ end
 local filter_types = {}
 PitBull4_Aura.filter_types = filter_types
 
-local function safe_boolean(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return value and true or false
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
-
-local function safe_string(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return tostring(value)
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
+local safe_boolean = PitBull4.Utils.SafeBoolean
+local safe_string = PitBull4.Utils.SafeString
 
 local whitelist_values = {
 	['wl'] = L["Whitelist"],

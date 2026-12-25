@@ -32,26 +32,7 @@ local SafeGUID = PitBull4.Utils.SafeGUID
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeEqual = PitBull4.Utils.SafeEqual
 local SafeNumber = PitBull4.Utils.SafeNumber
-local IsValueAccessible = PitBull4.Utils.IsValueAccessible
-local canaccesstable = _G.canaccesstable
-
-local function SafeTableValue(t, key)
-	if t == nil or key == nil then
-		return nil
-	end
-	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) then
-		return nil
-	end
-
-	local ok, value = pcall(function(tbl, k)
-		return tbl[k]
-	end, t, key)
-	if ok then
-		return value
-	end
-
-	return nil
-end
+local SafeTableValue = PitBull4.Utils.SafeTableGet
 
 -- The following functions exist to provide a method to help people moving
 -- from LibDogTag.  They implement the functionality that exists in some of

@@ -41,15 +41,7 @@ local player_guid
 local SafeGUID = PitBull4.Utils.SafeGUID
 local SafeString = PitBull4.Utils.SafeString
 local SafeBoolean = PitBull4.Utils.SafeBoolean
-local SafeEqual = PitBull4.Utils.SafeEqual or function(a, b)
-	local ok, equal = pcall(function(left, right)
-		return left == right
-	end, a, b)
-	if ok then
-		return equal
-	end
-	return false
-end
+local SafeEqual = PitBull4.Utils.SafeEqual
 local SafeNumber = PitBull4.Utils.SafeNumber
 local predicted_power = true
 local predicted_health = true

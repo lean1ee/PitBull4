@@ -60,58 +60,10 @@ local GetSpellInfo = _G.GetSpellInfo
 local IsPlayerSpell = (PitBull4.Compat and PitBull4.Compat.Spell and PitBull4.Compat.Spell.IsPlayerSpell) or _G.IsPlayerSpell
 local ExpansionAtLeast = PitBull4.Compat and PitBull4.Compat.ExpansionAtLeast or ClassicExpansionAtLeast
 
-local SafeString = PitBull4.Utils and PitBull4.Utils.SafeString or function(value)
-	if value == nil then
-		return nil
-	end
-
-	local ok, string_value = pcall(tostring, value)
-	if not ok then
-		return nil
-	end
-
-	return string_value
-end
-
-local SafeEqual = PitBull4.Utils and PitBull4.Utils.SafeEqual or function(left, right)
-	local ok, result = pcall(function(a, b)
-		return a == b
-	end, left, right)
-	return ok and result or false
-end
-
-local SafeBoolean = PitBull4.Utils and PitBull4.Utils.SafeBoolean or function(value, default)
-	if value == nil then
-		return default
-	end
-
-	local string_value = SafeString(value)
-	if SafeEqual(string_value, "true") then
-		return true
-	elseif SafeEqual(string_value, "false") then
-		return false
-	end
-
-	return default
-end
-
-local function SafeNumber(value, default)
-	if value == nil then
-		return default
-	end
-
-	local string_value = SafeString(value)
-	if string_value == nil then
-		return default
-	end
-
-	local number_value = tonumber(string_value)
-	if number_value == nil then
-		return default
-	end
-
-	return number_value
-end
+local SafeString = PitBull4.Utils.SafeString
+local SafeEqual = PitBull4.Utils.SafeEqual
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
 
 local function IsEmptySafeString(value)
 	local string_value = SafeString(value)

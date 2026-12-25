@@ -8,6 +8,7 @@ end
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+local SafeNumber = PitBull4.Utils.SafeNumber
 
 local PitBull4_AltManaBar = PitBull4:NewModule("DruidManaBar")
 
@@ -35,37 +36,7 @@ local UnitPower = _G.UnitPower
 local UnitPowerMax = _G.UnitPowerMax
 local UnitHasVehiclePlayerFrameUI = _G.UnitHasVehiclePlayerFrameUI
 local unpack = _G.unpack or table.unpack
-local tonumber = _G.tonumber
 local type = _G.type
-local pcall = _G.pcall
-local format = string.format
-
-local function safe_plain_number(value)
-    if not IsValueAccessible(value) then
-        return nil
-    end
-
-    local value_type = type(value)
-    if value_type == "number" then
-        local ok, numeric_string = pcall(format, "%.17g", value)
-        if not ok or type(numeric_string) ~= "string" then
-            return nil
-        end
-        return tonumber(numeric_string)
-    elseif value_type == "string" then
-        local parsed = tonumber(value)
-        if parsed == nil then
-            return nil
-        end
-        local ok, numeric_string = pcall(format, "%.17g", parsed)
-        if not ok or type(numeric_string) ~= "string" then
-            return nil
-        end
-        return tonumber(numeric_string)
-    end
-
-    return nil
-end
 
 local function refresh_units(self)
     self:UpdateForUnitID("player")
@@ -153,12 +124,12 @@ function PitBull4_AltManaBar:GetValue(frame)
         return nil
     end
 
-    local max_mana = safe_plain_number(UnitPowerMax(unit, SPELL_POWER_MANA))
+    local max_mana = SafeNumber(UnitPowerMax(unit, SPELL_POWER_MANA))
     if not max_mana or max_mana <= 0 then
         return nil
     end
 
-    local current_mana = safe_plain_number(UnitPower(unit, SPELL_POWER_MANA))
+    local current_mana = SafeNumber(UnitPower(unit, SPELL_POWER_MANA))
     if current_mana == nil then
         return nil
     end

@@ -6,104 +6,19 @@ local C_AddOns = Compat.AddOns
 
 -- luacheck: globals ReloadUI SecureButton_GetModifiedUnit
 
-local L = LibStub("AceLocale-3.0"):GetLocale("PitBull4")
+local L = namespace.L or LibStub("AceLocale-3.0"):GetLocale("PitBull4")
 
 local wow_retail = Compat.IsRetail
 local wow_classic = Compat.IsClassic
 local wow_expansion = Compat.ExpansionLevel
 local addon_name = "PitBull4"
 
-local canaccesstable = _G.canaccesstable
-local canaccessvalue = _G.canaccessvalue
-local issecretvalue = _G.issecretvalue
-local scrubsecretvalues = _G.scrubsecretvalues
-
-local function IsValueAccessible(value)
-	if value == nil then
-		return true
-	end
-
-	if canaccessvalue then
-		return canaccessvalue(value)
-	end
-
-	if issecretvalue then
-		return not issecretvalue(value)
-	end
-
-	return true
-end
-
-local function SafeValue(value)
-	if value == nil or not IsValueAccessible(value) then
-		return nil
-	end
-
-	if scrubsecretvalues then
-		return scrubsecretvalues(value)
-	end
-
-	return value
-end
-
-local function SafeGUID(value)
-	value = SafeValue(value)
-	if value == nil then
-		return nil
-	end
-
-	local ok_tostring, string_value = pcall(tostring, value)
-	if not ok_tostring then
-		return nil
-	end
-
-	return string_value
-end
-
-local function SafeEqual(a, b)
-	if not IsValueAccessible(a) or not IsValueAccessible(b) then
-		return false
-	end
-
-	if a == nil or b == nil then
-		return a == nil and b == nil
-	end
-
-	if scrubsecretvalues then
-		a, b = scrubsecretvalues(a, b)
-	end
-
-	return a == b
-end
-
-local function SafeTableGet(t, key)
-	if t == nil or key == nil then
-		return nil
-	end
-	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) then
-		return nil
-	end
-	local ok, value = pcall(function(tbl, k)
-		return tbl[k]
-	end, t, key)
-	if ok then
-		return value
-	end
-	return nil
-end
-
-local function SafeTableSet(t, key, value)
-	if t == nil or key == nil then
-		return false
-	end
-	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) or not IsValueAccessible(value) then
-		return false
-	end
-	local ok = pcall(function(tbl, k, v)
-		tbl[k] = v
-	end, t, key, value)
-	return ok and true or false
-end
+local Utils = namespace.Utils
+local IsValueAccessible = Utils.IsValueAccessible
+local SafeGUID = Utils.SafeGUID
+local SafeEqual = Utils.SafeEqual
+local SafeTableGet = Utils.SafeTableGet
+local SafeTableSet = Utils.SafeTableSet
 
 local SINGLETON_CLASSIFICATIONS = {
 	"player",

@@ -4,8 +4,7 @@
 local PitBull4 = _G.PitBull4
 local C_Spell = PitBull4.Compat.Spell
 local L = PitBull4.L
-local SafeGUID = PitBull4.Utils.SafeGUID
-local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
 local scrubsecretvalues = _G.scrubsecretvalues
 
 local PitBull4_Aura = PitBull4:GetModule("Aura")
@@ -53,80 +52,8 @@ local my_units = {
 -- table of dispel types we can dispel
 local can_dispel = PitBull4_Aura.can_dispel.player
 
-local function safe_boolean(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return value and true or false
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
-
-local function safe_number(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return value + 0
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
-
-local function safe_string(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return tostring(value)
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
-
-local KNOWN_DISPEL_TYPES = {
-	Magic = true,
-	Curse = true,
-	Disease = true,
-	Poison = true,
-	Enrage = true,
-}
-
-local function safe_dispel_name(value)
-	if value == nil then
-		return nil
-	end
-
-	local ok_empty, is_empty = pcall(function()
-		return value == ""
-	end)
-	if ok_empty and is_empty then
-		return "Enrage"
-	end
-
-	for dispel_type in pairs(KNOWN_DISPEL_TYPES) do
-		local ok, matches = pcall(function()
-			return value == dispel_type
-		end)
-		if ok and matches then
-			return dispel_type
-		end
-	end
-
-	return nil
-end
-
-local function is_aura_mine(entry)
-	return entry and entry.isFromPlayerOrPlayerPet and true or false
-end
+local is_aura_mine = PitBull4_Aura.IsAuraMine
+local normalize_aura_entry = PitBull4_Aura.NormalizeAuraEntry
 
 local function set_safe_aura_texture(texture, aura)
 	local ok = pcall(texture.SetTexture, texture, aura.icon)
@@ -134,7 +61,7 @@ local function set_safe_aura_texture(texture, aura)
 		return
 	end
 
-	local spell_id = safe_number(aura.spellId)
+	local spell_id = SafeNumber(aura.spellId)
 	if spell_id then
 		local spell_icon = C_Spell.GetSpellTexture(spell_id)
 		if spell_icon and pcall(texture.SetTexture, texture, spell_icon) then
@@ -146,47 +73,13 @@ local function set_safe_aura_texture(texture, aura)
 	pcall(texture.SetTexture, texture, fallback_icon)
 end
 
-local function normalize_aura_entry(entry, unit, id, filter, set_consolidate)
-	entry.index = id
-	entry.name = safe_string(entry.name)
-	entry.icon = entry.icon
-	entry.spellId = safe_number(entry.spellId)
-	entry.auraInstanceID = safe_number(entry.auraInstanceID)
-	entry.applications = safe_number(entry.applications)
-	entry.duration = safe_number(entry.duration)
-	entry.expirationTime = safe_number(entry.expirationTime)
-	entry.timeMod = safe_number(entry.timeMod) or 1
-	entry.isHelpful = safe_boolean(entry.isHelpful)
-	entry.isHarmful = safe_boolean(entry.isHarmful)
-	entry.isStealable = safe_boolean(entry.isStealable)
-	entry.isRaid = safe_boolean(entry.isRaid)
-	entry.canApplyAura = safe_boolean(entry.canApplyAura)
-	entry.isBossAura = safe_boolean(entry.isBossAura)
-	entry.isFromPlayerOrPlayerPet = safe_boolean(entry.isFromPlayerOrPlayerPet)
-	entry.nameplateShowPersonal = safe_boolean(entry.nameplateShowPersonal)
-	entry.nameplateShowAll = safe_boolean(entry.nameplateShowAll)
-	entry.isNameplateOnly = safe_boolean(entry.isNameplateOnly)
-	entry.canActivePlayerDispel = safe_boolean(entry.canActivePlayerDispel)
-	entry.isTankRoleAura = safe_boolean(entry.isTankRoleAura)
-	entry.isDPSRoleAura = safe_boolean(entry.isDPSRoleAura)
-	entry.isHealerRoleAura = safe_boolean(entry.isHealerRoleAura)
-	entry.sourceUnit = is_aura_mine(entry) and "player" or nil
-	entry.dispelName = safe_dispel_name(entry.dispelName)
-
-	if set_consolidate then
-		entry.shouldConsolidate = SafeBoolean(entry.shouldConsolidate, false)
-	end
-
-	return entry
-end
-
 -- Fills an array of arrays with the information about the auras
 local function get_aura_list(list, unit, db, is_buff, frame)
 	if not unit then return end
 	local filter = is_buff and "HELPFUL" or "HARMFUL"
 	local id = 1
 	local index = 1
-	local set_consolidate = PitBull4.wow_expansion < LE_EXPANSION_LEGION
+	local set_consolidate = PitBull4.wow_expansion < (LE_EXPANSION_LEGION or 6)
 
 	-- Loop through the auras
 	while true do
@@ -200,7 +93,7 @@ local function get_aura_list(list, unit, db, is_buff, frame)
 				break
 			end
 		else
-			entry = normalize_aura_entry(entry, unit, id, filter, set_consolidate)
+			entry = normalize_aura_entry(entry, id, set_consolidate)
 			list[index] = entry
 
 			-- Pass the entry through to the Highlight system
@@ -581,9 +474,9 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 	local count_text = control.count_text
 	local count_anchor = count_db.anchor
 	local count_color = count_db.color
-	local applications = safe_number(aura.applications) or 0
-	local duration = safe_number(aura.duration) or 0
-	local expiration_time = safe_number(aura.expirationTime) or 0
+	local applications = SafeNumber(aura.applications, 0)
+	local duration = SafeNumber(aura.duration, 0)
+	local expiration_time = SafeNumber(aura.expirationTime, 0)
 	count_text:ClearAllPoints()
 	count_text:SetPoint(count_anchor,control,count_anchor,count_db.offset_x,count_db.offset_y)
 	count_text:SetFont(font, font_size, "OUTLINE")

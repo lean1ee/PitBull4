@@ -60,6 +60,9 @@ end
 local access_value = canaccessvalue
 local secret_value = issecretvalue
 function Compat.IsValueAccessible(value)
+	if value == nil then
+		return true
+	end
 	if access_value then
 		return access_value(value)
 	end

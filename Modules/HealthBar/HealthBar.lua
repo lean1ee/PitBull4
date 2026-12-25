@@ -1,6 +1,7 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
-local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
 
 local EXAMPLE_VALUE = 0.8
 local LIVE_FALLBACK_VALUE = 1
@@ -17,8 +18,6 @@ local UnitIsTapDenied = _G.UnitIsTapDenied
 local next = _G.next
 local pcall = _G.pcall
 local securecallfunction = _G.securecallfunction
-local tonumber = _G.tonumber
-local tostring = _G.tostring
 local type = _G.type
 local unpack = _G.unpack or table.unpack
 local wipe = _G.wipe or table.wipe
@@ -50,39 +49,13 @@ timerFrame:Hide()
 
 local units_to_update = {}
 
-local function safe_boolean(value, default)
-    if not IsValueAccessible(value) then
-        return default
-    end
-    if value == nil then
-        return default
-    end
-
-    if type(value) == "boolean" then
-        return value
-    end
-
-    local ok, text = pcall(tostring, value)
-    if not ok or type(text) ~= "string" then
-        return default
-    end
-
-    if text == "true" then
-        return true
-    elseif text == "false" then
-        return false
-    end
-
-    return default
-end
-
 local function call_unit_boolean(unit, func, default)
     if not unit or type(func) ~= "function" then
         return default
     end
 
     if securecallfunction then
-        return safe_boolean(securecallfunction(func, unit), default)
+        return SafeBoolean(securecallfunction(func, unit), default)
     end
 
     local ok, result = pcall(func, unit)
@@ -90,7 +63,7 @@ local function call_unit_boolean(unit, func, default)
         return default
     end
 
-    return safe_boolean(result, default)
+    return SafeBoolean(result, default)
 end
 
 local function is_unit_dead_or_ghost(unit)
@@ -105,21 +78,8 @@ local function is_unit_tap_denied(unit)
     return call_unit_boolean(unit, UnitIsTapDenied, false)
 end
 
-local function safe_plain_number(value)
-    if not IsValueAccessible(value) then
-        return nil
-    end
-    if type(value) == "number" then
-        return value
-    elseif type(value) == "string" then
-        return tonumber(value)
-    end
-
-    return nil
-end
-
 local function clamp_zero_to_one(value)
-    local numeric = safe_plain_number(value)
+    local numeric = SafeNumber(value)
     if numeric == nil or numeric ~= numeric then
         return nil
     end
@@ -134,7 +94,7 @@ local function clamp_zero_to_one(value)
 end
 
 local function normalize_percent_value(raw_percent)
-    local numeric = safe_plain_number(raw_percent)
+    local numeric = SafeNumber(raw_percent)
     if numeric == nil then
         return nil
     end
@@ -143,8 +103,8 @@ local function normalize_percent_value(raw_percent)
 end
 
 local function normalize_ratio_value(raw_current, raw_maximum)
-    local current = safe_plain_number(raw_current)
-    local maximum = safe_plain_number(raw_maximum)
+    local current = SafeNumber(raw_current)
+    local maximum = SafeNumber(raw_maximum)
     if current == nil or maximum == nil or maximum <= 0 then
         return nil
     end

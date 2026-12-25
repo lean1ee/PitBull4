@@ -5,9 +5,9 @@
 
 <Include file="Templates.xml"/>
 
-<Script file="Main.lua"/>
-
 <Script file="Utils.lua"/>
+
+<Script file="Main.lua"/>
 
 <Include file="ModuleHandling\load.xml"/>
 

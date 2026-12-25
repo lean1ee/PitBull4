@@ -14,50 +14,8 @@ local HighlightThinBorder_path = [[Interface\AddOns\PitBull4\Modules\Aura\Highli
 -- Handle the results table used for tracking the priority of auras to highlight
 local results, pool = {}, {}
 
-local function safe_string(value)
-	if value == nil then
-		return nil
-	end
-	local ok, result = pcall(function()
-		return tostring(value)
-	end)
-	if ok then
-		return result
-	end
-	return nil
-end
-
-local KNOWN_DISPEL_TYPES = {
-	Magic = true,
-	Curse = true,
-	Disease = true,
-	Poison = true,
-	Enrage = true,
-}
-
-local function safe_dispel_name(value)
-	if value == nil then
-		return nil
-	end
-
-	local ok_empty, is_empty = pcall(function()
-		return value == ""
-	end)
-	if ok_empty and is_empty then
-		return "Enrage"
-	end
-
-	for dispel_type in pairs(KNOWN_DISPEL_TYPES) do
-		local ok, matches = pcall(function()
-			return value == dispel_type
-		end)
-		if ok and matches then
-			return dispel_type
-		end
-	end
-
-	return nil
-end
+local SafeDispelName = PitBull4_Aura.SafeDispelName
+local NormalizeAuraEntry = PitBull4_Aura.NormalizeAuraEntry
 
 local function new_result()
 	local t = next(pool)
@@ -91,6 +49,7 @@ function PitBull4_Aura:HighlightFilterIterator(frame, db, is_buff)
 	if not unit then return end
 	local filter = is_buff and "HELPFUL" or "HARMFUL"
 	local id = 1
+	local set_consolidate = PitBull4.wow_expansion < (LE_EXPANSION_LEGION or 6)
 
 	-- Loop through the auras
 	while true do
@@ -103,8 +62,7 @@ function PitBull4_Aura:HighlightFilterIterator(frame, db, is_buff)
 				break
 			end
 		else
-			entry.index = id
-			entry.dispelName = safe_dispel_name(entry.dispelName)
+			entry = NormalizeAuraEntry(entry, id, set_consolidate)
 
 			self:HighlightFilter(db, entry, frame)
 
@@ -138,7 +96,7 @@ function PitBull4_Aura:HighlightFilter(db, entry, frame)
 
 					-- Determine the color for the match
 					if highlight_filters_color_by_type[id] then
-						local dispel_type = safe_dispel_name(entry.dispelName) or "nil"
+						local dispel_type = SafeDispelName(entry.dispelName) or "nil"
 						local color = dispel_type_colors[dispel_type]
 						if not color then
 							color = dispel_type_colors["nil"]

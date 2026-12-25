@@ -4,6 +4,7 @@ local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 
 local PitBull4_Aura = PitBull4:GetModule("Aura")
+local SafeEqual = PitBull4.Utils.SafeEqual
 
 -- Table of functions included into the aura controls
 local Aura = {}
@@ -45,8 +46,8 @@ local function OnUpdate(self, elapsed)
 		local spell_id = self.spell_id
 
 		local matches_cached_aura = auraData and (
-			(aura_instance_id and auraData.auraInstanceID == aura_instance_id) or
-			(spell_id and auraData.spellId == spell_id)
+			(aura_instance_id and SafeEqual(auraData.auraInstanceID, aura_instance_id)) or
+			(spell_id and SafeEqual(auraData.spellId, spell_id))
 		)
 
 		if not matches_cached_aura then
@@ -71,7 +72,7 @@ local function OnUpdate(self, elapsed)
 							-- Couldn't find a matching aura so do nothing.
 							return
 						end
-					elseif (aura_instance_id and auraData.auraInstanceID == aura_instance_id) or (spell_id and auraData.spellId == spell_id) then
+					elseif (aura_instance_id and SafeEqual(auraData.auraInstanceID, aura_instance_id)) or (spell_id and SafeEqual(auraData.spellId, spell_id)) then
 						-- Use this id, it may not be the right one but if the exact aura instance
 						-- or spell id match disappears it means we're out of range of the unit so
 						-- it doesn't matter which one we use as long as it is the same logical aura

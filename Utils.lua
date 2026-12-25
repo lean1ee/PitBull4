@@ -1,37 +1,45 @@
 local _G = _G
-local PitBull4 = _G.PitBull4
+local _, PitBull4 = ...
+PitBull4 = PitBull4 or _G.PitBull4
 
+local canaccesstable = _G.canaccesstable
 local canaccessvalue = _G.canaccessvalue
 local issecretvalue = _G.issecretvalue
 local scrubsecretvalues = _G.scrubsecretvalues
 
-local L = PitBull4.L
+local L = PitBull4.L or LibStub("AceLocale-3.0"):GetLocale("PitBull4")
+PitBull4.L = L
 
 local LibBossIDs = LibStub("LibBossIDs-1.0", true)
 
 local DEBUG = PitBull4.DEBUG
 local expect = PitBull4.expect
 
-PitBull4.Utils = {}
+local Utils = {}
+PitBull4.Utils = Utils
 
-function PitBull4.Utils.IsValueAccessible(value)
-	if value == nil then
+local IsValueAccessible = PitBull4.Compat and PitBull4.Compat.IsValueAccessible
+if not IsValueAccessible then
+	IsValueAccessible = function(value)
+		if value == nil then
+			return true
+		end
+
+		if canaccessvalue then
+			return canaccessvalue(value)
+		end
+
+		if issecretvalue then
+			return not issecretvalue(value)
+		end
+
 		return true
 	end
-
-	if canaccessvalue then
-		return canaccessvalue(value)
-	end
-
-	if issecretvalue then
-		return not issecretvalue(value)
-	end
-
-	return true
 end
+Utils.IsValueAccessible = IsValueAccessible
 
-function PitBull4.Utils.SafeValue(value)
-	if value == nil or not PitBull4.Utils.IsValueAccessible(value) then
+local function SafeValue(value)
+	if value == nil or not IsValueAccessible(value) then
 		return nil
 	end
 
@@ -41,9 +49,10 @@ function PitBull4.Utils.SafeValue(value)
 
 	return value
 end
+Utils.SafeValue = SafeValue
 
-function PitBull4.Utils.SafeString(value)
-	value = PitBull4.Utils.SafeValue(value)
+local function SafeString(value)
+	value = SafeValue(value)
 	if value == nil then
 		return nil
 	end
@@ -55,11 +64,13 @@ function PitBull4.Utils.SafeString(value)
 
 	return string_value
 end
+Utils.SafeString = SafeString
 
-PitBull4.Utils.SafeGUID = PitBull4.Utils.SafeString
+local SafeGUID = SafeString
+Utils.SafeGUID = SafeGUID
 
-function PitBull4.Utils.SafeEqual(a, b)
-	if not PitBull4.Utils.IsValueAccessible(a) or not PitBull4.Utils.IsValueAccessible(b) then
+local function SafeEqual(a, b)
+	if not IsValueAccessible(a) or not IsValueAccessible(b) then
 		return false
 	end
 
@@ -73,9 +84,10 @@ function PitBull4.Utils.SafeEqual(a, b)
 
 	return a == b
 end
+Utils.SafeEqual = SafeEqual
 
-function PitBull4.Utils.SafeNumber(value, default)
-	value = PitBull4.Utils.SafeValue(value)
+local function SafeNumber(value, default)
+	value = SafeValue(value)
 	if value == nil then
 		return default
 	end
@@ -91,9 +103,10 @@ function PitBull4.Utils.SafeNumber(value, default)
 
 	return number_value
 end
+Utils.SafeNumber = SafeNumber
 
-function PitBull4.Utils.SafeBoolean(value, default)
-	value = PitBull4.Utils.SafeValue(value)
+local function SafeBoolean(value, default)
+	value = SafeValue(value)
 	if value == nil then
 		return default
 	end
@@ -106,23 +119,57 @@ function PitBull4.Utils.SafeBoolean(value, default)
 
 	return default
 end
+Utils.SafeBoolean = SafeBoolean
+
+local function table_get(tbl, k)
+	return tbl[k]
+end
+
+local function table_set(tbl, k, v)
+	tbl[k] = v
+end
+
+function Utils.SafeTableGet(t, key)
+	if t == nil or key == nil then
+		return nil
+	end
+	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) then
+		return nil
+	end
+	local ok, value = pcall(table_get, t, key)
+	if ok then
+		return value
+	end
+	return nil
+end
+
+function Utils.SafeTableSet(t, key, value)
+	if t == nil or key == nil then
+		return false
+	end
+	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) or not IsValueAccessible(value) then
+		return false
+	end
+	local ok = pcall(table_set, t, key, value)
+	return ok and true or false
+end
 
 local C_Secrets = _G.C_Secrets
 local ShouldUnitIdentityBeSecret = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
 
 --- Return whether Blizzard will protect identity values for a unit token.
 -- This predicate is only available on clients with secret-value restrictions.
-function PitBull4.Utils.IsUnitIdentitySecret(unit)
+function Utils.IsUnitIdentitySecret(unit)
 	if type(unit) ~= "string" or not ShouldUnitIdentityBeSecret then
 		return false
 	end
 
-	return PitBull4.Utils.SafeBoolean(ShouldUnitIdentityBeSecret(unit), false)
+	return SafeBoolean(ShouldUnitIdentityBeSecret(unit), false)
 end
 
 --- Return whether a frame represents a live unit, including a unit whose GUID
 -- is intentionally unavailable to addons.
-function PitBull4.Utils.FrameHasUnit(frame)
+function Utils.FrameHasUnit(frame)
 	if frame == nil then
 		return false
 	end
@@ -131,19 +178,19 @@ function PitBull4.Utils.FrameHasUnit(frame)
 		return true
 	end
 
-	return PitBull4.Utils.SafeGUID(frame.guid) ~= nil
+	return SafeGUID(frame.guid) ~= nil
 end
 
 --- Return the public key PitBull4 may use for internal cache invalidation.
 -- Protected identity tokens are local revision markers, never real GUIDs and
 -- must not be passed to Blizzard APIs that require a GUID.
-function PitBull4.Utils.GetFrameUnitIdentity(frame)
+function Utils.GetFrameUnitIdentity(frame)
 	if frame == nil then
 		return nil
 	end
 
-	return PitBull4.Utils.SafeGUID(frame.guid)
-		or PitBull4.Utils.SafeString(frame.unit_identity_token)
+	return SafeGUID(frame.guid)
+		or SafeString(frame.unit_identity_token)
 end
 
 do

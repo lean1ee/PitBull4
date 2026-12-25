@@ -2,6 +2,7 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+local SafeNumber = PitBull4.Utils.SafeNumber
 
 local EXAMPLE_VALUE = 0.6
 local PowerBarColor = _G.PowerBarColor
@@ -30,17 +31,6 @@ end
 
 local timerFrame = CreateFrame("Frame")
 timerFrame:Hide()
-
-local function to_safe_number(value)
-	if not IsValueAccessible(value) then
-		return nil
-	end
-	if type(value) == "number" then
-		return value
-	elseif type(value) == "string" then
-		return tonumber(value)
-	end
-end
 
 function PitBull4_PowerBar:OnEnable()
 	self:RegisterEvent("UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT")
@@ -72,8 +62,8 @@ end)
 
 local function get_power_value(unit, hide_no_mana, hide_no_power)
 	local ok, result = pcall(function()
-		local max = to_safe_number(UnitPowerMax(unit))
-		local power_type = to_safe_number(UnitPowerType(unit))
+		local max = SafeNumber(UnitPowerMax(unit))
+		local power_type = SafeNumber(UnitPowerType(unit))
 
 		if hide_no_mana and power_type ~= 0 then
 			return nil
@@ -88,7 +78,7 @@ local function get_power_value(unit, hide_no_mana, hide_no_power)
 			return 0
 		end
 
-		local current = to_safe_number(UnitPower(unit))
+		local current = SafeNumber(UnitPower(unit))
 		if not current then
 			return nil
 		end
@@ -128,13 +118,13 @@ function PitBull4_PowerBar:GetRawValue(frame)
 	if not unit then
 		return nil, nil
 	end
-	local power_type = to_safe_number(UnitPowerType(unit))
+	local power_type = SafeNumber(UnitPowerType(unit))
 	local layout_db = self:GetLayoutDB(frame)
 	if power_type ~= nil and layout_db.hide_no_mana and power_type ~= 0 then
 		return nil, nil
 	end
 	local maximum = UnitPowerMax(unit, power_type)
-	local public_maximum = to_safe_number(maximum)
+	local public_maximum = SafeNumber(maximum)
 	if layout_db.hide_no_power and public_maximum ~= nil and public_maximum <= 0 then
 		return nil, nil
 	end
@@ -176,7 +166,7 @@ function PitBull4_PowerBar:GetColor(frame, value)
 
 	if not color then
 		-- Some vehicles supply their own RGB instead of a recognized token.
-		r, g, b = to_safe_number(r), to_safe_number(g), to_safe_number(b)
+		r, g, b = SafeNumber(r), SafeNumber(g), SafeNumber(b)
 		if not (r and g and b) then
 			info = PowerBarColor[power_type] or info
 			if not info then
