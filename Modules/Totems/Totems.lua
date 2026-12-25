@@ -394,12 +394,23 @@ function PitBull4_Totems:ActivateTotem(slot)
 
 			tframe.border:Show()
 
-			if layout_option_get(frame, 'timer_text') then
-				element.text:SetFormattedText(format_time(duration))
+			if duration and duration > 0 then
+				if layout_option_get(frame, 'timer_text') then
+					element.text:SetFormattedText(format_time(duration))
+				else
+					element.text:SetText("")
+				end
+
+				tspiral:SetCooldown(startTime, duration)
+				tspiral:SetShown(layout_option_get(frame, 'timer_spiral'))
+				tframe.last_update = 0
+				tframe:SetScript("OnUpdate", self.button_scripts.OnUpdate)
+			else
+				element.text:SetText("")
+				tspiral:Hide()
+				tframe:SetScript("OnUpdate", nil)
 			end
 
-			tspiral:SetCooldown(startTime, duration)
-			tspiral:SetShown(layout_option_get(frame, 'timer_spiral'))
 			self:UpdateContainerVisibility(frame)
 		end
 	end
@@ -410,15 +421,18 @@ function PitBull4_Totems:DeactivateTotem(slot)
 	for frame in PitBull4:IterateFramesForUnitID("player") do
 		if frame.Totems and frame.Totems.elements[index] then
 			local element = frame.Totems.elements[index]
+			local tframe = element.frame
 
-			element.frame:SetAlpha(0.5)
-			element.frame.totem_icon = nil
+			tframe:SetScript("OnUpdate", nil)
+			tframe:SetAlpha(0.5)
+			tframe.totem_icon = nil
+			tframe.force_show = frame.force_show
 			if layout_option_get(frame, 'hide_inactive') then
-				element.frame:Hide()
+				tframe:Hide()
 			else
-				element.frame:Show()
+				tframe:Show()
 			end
-			self:StopPulse(element.frame)
+			self:StopPulse(tframe)
 
 			element.spiral:Hide()
 
@@ -487,6 +501,11 @@ end
 
 -- inline credits: Parts of the following function were heavily inspired by the addon CooldownButtons by Dodge (permission given)
 function PitBull4_Totems.button_scripts:OnUpdate(elapsed)
+	if not self.owner then
+		self:SetScript("OnUpdate", nil)
+		return
+	end
+
 	-- Update timer
 	local timeleft = MyGetTotemTimeLeft(self.slot, self.owner)
 	if timeleft > 0 then
@@ -503,6 +522,8 @@ function PitBull4_Totems.button_scripts:OnUpdate(elapsed)
 		end
 	else
 		-- Totem expired
+		self:SetScript("OnUpdate", nil)
+		self.totem_icon = nil
 		PitBull4_Totems:StopPulse(self)
 		self:SetAlpha(0.5)
 		self.text:SetText("")
@@ -744,8 +765,8 @@ function PitBull4_Totems:BuildFrames(frame)
 		frm:SetScript("OnEnter", self.button_scripts.OnEnter)
 		frm:SetScript("OnLeave", self.button_scripts.OnLeave)
 		frm.UpdateTooltip = self.button_scripts.OnEnter
-		frm.last_update = 1
-		frm:SetScript("OnUpdate", self.button_scripts.OnUpdate)
+		frm.last_update = 0
+		frm:SetScript("OnUpdate", nil)
 	end
 
 	ttf.elements = elements
@@ -919,7 +940,16 @@ function PitBull4_Totems:ClearFrame(frame)
 			element.border = element.border:Delete()
 		end
 		if element.frame then
-			element.frame = element.frame:Delete()
+			local tframe = element.frame
+			tframe:SetScript("OnUpdate", nil)
+			tframe:SetScript("OnClick", nil)
+			tframe:SetScript("OnEnter", nil)
+			tframe:SetScript("OnLeave", nil)
+			tframe.UpdateTooltip = nil
+			tframe.totem_icon = nil
+			tframe.owner = nil
+			tframe.force_show = nil
+			element.frame = tframe:Delete()
 		end
 	end
 
