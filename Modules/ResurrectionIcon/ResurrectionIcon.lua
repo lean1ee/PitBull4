@@ -1,6 +1,7 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local SafeBoolean = PitBull4.Utils.SafeBoolean
 
 local PitBull4_ResurrectionIcon = PitBull4:NewModule("ResurrectionIcon")
 
@@ -22,7 +23,7 @@ end
 
 function PitBull4_ResurrectionIcon:GetTexture(frame)
 	local unit = frame.unit
-	if not unit or not UnitHasIncomingResurrection(unit) then
+	if not unit or not SafeBoolean(UnitHasIncomingResurrection(unit), false) then
 		return nil
 	end
 

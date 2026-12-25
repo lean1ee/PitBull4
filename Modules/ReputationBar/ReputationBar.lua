@@ -1,6 +1,7 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 
 local EXAMPLE_VALUE = 0.3
 local FRIENDSHIP_REACTION_MAP = {
@@ -11,6 +12,7 @@ local FRIENDSHIP_REACTION_MAP = {
 }
 
 local PitBull4_ReputationBar = PitBull4:NewModule("ReputationBar")
+local player_in_world = false
 
 PitBull4_ReputationBar:SetModuleType("bar")
 PitBull4_ReputationBar:SetName(L["Reputation bar"])
@@ -20,25 +22,34 @@ PitBull4_ReputationBar:SetDefaults({
 	position = 3,
 })
 
-function PitBull4_ReputationBar:OnInitialize()
-	local function Update()
-		if PitBull4_ReputationBar:IsEnabled() and IsPlayerInWorld() then
-			PitBull4_ReputationBar:UpdateForUnitID("player")
-		end
-	end
-	if _G.MainMenuBar_UpdateExperienceBars then -- removed in Shadowlands
-		hooksecurefunc("MainMenuBar_UpdateExperienceBars", Update)
-	else
-		hooksecurefunc(StatusTrackingBarManager, "UpdateBarsShown", Update)
-	end
+function PitBull4_ReputationBar:OnEnable()
+	-- Reputation updates belong to this module. Avoid hooking Blizzard's
+	-- shared status-bar manager, which also handles XP and override bars.
+	player_in_world = PitBull4.world_ready and not PitBull4.leaving_world or false
+	self:RegisterEvent("PLAYER_ENTERING_WORLD")
+	self:RegisterEvent("PLAYER_LEAVING_WORLD")
+	self:RegisterEvent("UPDATE_FACTION", "UpdateReputation")
+	PitBull4.Compat.RegisterOptionalEvent(self, "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "UpdateReputation")
+	self:UpdateReputation()
 end
 
-function PitBull4_ReputationBar:OnEnable()
-	self:RegisterEvent("PLAYER_ENTERING_WORLD")
+function PitBull4_ReputationBar:OnDisable()
+	player_in_world = false
+end
+
+function PitBull4_ReputationBar:UpdateReputation()
+	if player_in_world and self:IsEnabled() then
+		self:UpdateForUnitID("player")
+	end
 end
 
 function PitBull4_ReputationBar:PLAYER_ENTERING_WORLD()
-	self:UpdateForUnitID("player")
+	player_in_world = true
+	self:UpdateReputation()
+end
+
+function PitBull4_ReputationBar:PLAYER_LEAVING_WORLD()
+	player_in_world = false
 end
 
 function PitBull4_ReputationBar:GetValue(frame)
@@ -64,17 +75,17 @@ function PitBull4_ReputationBar:GetValue(frame)
 		return nil
 	end
 
-	if ClassicExpansionAtLeast(LE_EXPANSION_LEGION) and C_Reputation.IsFactionParagon(faction_id) then
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
 		local paragon_value, threshold, _, has_reward = C_Reputation.GetFactionParagonInfo(faction_id)
 		min, max = 0, threshold
 		value = paragon_value % threshold
 		if has_reward then
 			value = value + threshold
 		end
-	elseif ClassicExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT) and C_Reputation.IsMajorFaction(faction_id) then
+	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and C_Reputation.IsMajorFaction(faction_id) then
 		local faction_info = C_MajorFactions.GetMajorFactionData(faction_id)
 		min, max = 0, faction_info.renownLevelThreshold
-	elseif ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
 		local friendship_id = rep_info.friendshipFactionID
 		if friendship_id > 0 then
@@ -111,6 +122,7 @@ function PitBull4_ReputationBar:GetColor(frame, value)
 	else -- XXX wow_tww
 		local watchedFactionData = C_Reputation.GetWatchedFactionData()
 		if watchedFactionData then
+			name = watchedFactionData.name
 			reaction =  watchedFactionData.reaction
 			faction_id = watchedFactionData.factionID
 		end
@@ -119,9 +131,9 @@ function PitBull4_ReputationBar:GetColor(frame, value)
 		return nil
 	end
 
-	if ClassicExpansionAtLeast(LE_EXPANSION_LEGION) and C_Reputation.IsFactionParagon(faction_id) then
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
 		reaction = "paragon"
-	elseif ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
 		if rep_info and rep_info.friendshipFactionID > 0 then
 			-- span the distinct reaction colors across however many ranks
@@ -129,7 +141,13 @@ function PitBull4_ReputationBar:GetColor(frame, value)
 			if not color_index then
 				local rank_info = C_GossipInfo.GetFriendshipReputationRanks(rep_info.friendshipFactionID)
 				local num_colors = #FRIENDSHIP_REACTION_MAP
-				color_index = _G.NPCFriendshipStatusBarMixin:GetColorIndex(rank_info.currentLevel, rank_info.maxLevel, num_colors)
+				if _G.NPCFriendshipStatusBarMixin and _G.NPCFriendshipStatusBarMixin.GetColorIndex then
+					color_index = _G.NPCFriendshipStatusBarMixin:GetColorIndex(rank_info.currentLevel, rank_info.maxLevel, num_colors)
+				else
+					local max_level = math.max(1, rank_info.maxLevel or 1)
+					local level = math.min(max_level, math.max(1, rank_info.currentLevel or 1))
+					color_index = math.min(num_colors, math.max(1, math.floor((level / max_level) * num_colors + 0.5)))
+				end
 				if rep_info.reversedColor then
 					color_index = (num_colors + 1) - color_index
 				end

@@ -1,6 +1,8 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local SafeBoolean = PitBull4.Utils.SafeBoolean
 
 local PitBull4_PhaseIcon = PitBull4:NewModule("PhaseIcon")
 
@@ -29,10 +31,12 @@ end
 
 function PitBull4_PhaseIcon:OnEnter()
 	local tooltip = _G.PARTY_PHASED_MESSAGE
-	if ClassicExpansionAtLeast(LE_EXPANSION_SHADOWLANDS) then
+	if UnitPhaseReason then
 		local unit = self:GetParent().unit
-		local phaseReason = UnitPhaseReason(unit)
-		local tooltip = PartyUtil.GetPhasedReasonString(phaseReason, unit) or _G.PARTY_PHASED_MESSAGE
+		local phaseReason = unit and UnitPhaseReason(unit)
+		if IsValueAccessible(phaseReason) and phaseReason and PartyUtil and PartyUtil.GetPhasedReasonString then
+			tooltip = PartyUtil.GetPhasedReasonString(phaseReason, unit) or _G.PARTY_PHASED_MESSAGE
+		end
 	end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText(tooltip, nil, nil, nil, nil, true)
@@ -50,11 +54,16 @@ function PitBull4_PhaseIcon:GetTexture(frame)
 		return nil
 	end
 
-	if ClassicExpansionAtLeast(LE_EXPANSION_SHADOWLANDS) then
-		if not UnitPhaseReason(unit) then
+	if UnitPhaseReason then
+		local phaseReason = UnitPhaseReason(unit)
+		if not IsValueAccessible(phaseReason) or not phaseReason then
 			return nil
 		end
-	elseif UnitInPhase(unit) then
+	elseif UnitInPhase then
+		if SafeBoolean(UnitInPhase(unit), true) then
+			return nil
+		end
+	else
 		return nil
 	end
 

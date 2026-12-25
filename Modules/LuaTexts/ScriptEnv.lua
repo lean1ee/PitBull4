@@ -1,6 +1,8 @@
 -- ScriptEnv.lua: Utility functions for use in Lua scripts for LuaTexts.
 
 local PitBull4 = _G.PitBull4
+local C_Spell = PitBull4.Compat.Spell
+local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 local L = PitBull4.L
 local PitBull4_LuaTexts = PitBull4:GetModule("LuaTexts")
 
@@ -26,6 +28,30 @@ local afk_times = PitBull4_LuaTexts.afk_times
 local dnd = PitBull4_LuaTexts.dnd
 local dead_times = PitBull4_LuaTexts.dead_times
 
+local SafeGUID = PitBull4.Utils.SafeGUID
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeEqual = PitBull4.Utils.SafeEqual
+local SafeNumber = PitBull4.Utils.SafeNumber
+local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local canaccesstable = _G.canaccesstable
+
+local function SafeTableValue(t, key)
+	if t == nil or key == nil then
+		return nil
+	end
+	if (canaccesstable and not canaccesstable(t)) or not IsValueAccessible(key) then
+		return nil
+	end
+
+	local ok, value = pcall(function(tbl, k)
+		return tbl[k]
+	end, t, key)
+	if ok then
+		return value
+	end
+
+	return nil
+end
 
 -- The following functions exist to provide a method to help people moving
 -- from LibDogTag.  They implement the functionality that exists in some of
@@ -99,8 +125,13 @@ local function VehicleName(unit)
 end
 ScriptEnv.VehicleName = VehicleName
 
+local function ShowBossUninteractable(unit)
+	local func = _G.ShowBossFrameWhenUninteractable
+	return func and SafeBoolean(func(unit), false) or false
+end
+
 local function Name(unit, show_server)
-	if unit ~= "player" and not UnitExists(unit) and not ShowBossFrameWhenUninteractable(unit) then
+	if unit ~= "player" and not UnitExists(unit) and not ShowBossUninteractable(unit) then
 		return UnitToLocale[unit]
 	else
 		if unit:match("%d*pet%d*$") then
@@ -314,12 +345,12 @@ ScriptEnv.UpdateIn = UpdateIn
 
 local function IsAFK(unit)
 	afk_cache[ScriptEnv.font_string] = true
-	return not not afk_times[UnitGUID(unit)]
+	return not not SafeTableValue(afk_times, SafeGUID(UnitGUID(unit)))
 end
 ScriptEnv.IsAFK = IsAFK
 
 local function AFKDuration(unit)
-	local afk = afk_times[UnitGUID(unit)]
+	local afk = SafeTableValue(afk_times, SafeGUID(UnitGUID(unit)))
 	afk_cache[ScriptEnv.font_string] = true
 	if afk then
 		UpdateIn(0.25)
@@ -338,13 +369,13 @@ ScriptEnv.AFK = AFK
 
 local function IsDND(unit)
 	dnd_cache[ScriptEnv.font_string] = true
-	return not not dnd[UnitGUID(unit)]
+	return not not SafeTableValue(dnd, SafeGUID(UnitGUID(unit)))
 end
 ScriptEnv.IsDND = IsDND
 
 local function DND(unit)
 	dnd_cache[ScriptEnv.font_string] = true
-	if dnd[UnitGUID(unit)] then
+	if SafeTableValue(dnd, SafeGUID(UnitGUID(unit))) then
 		return _G.DND
 	end
 end
@@ -407,19 +438,20 @@ ScriptEnv.HostileColor = HostileColor
 
 local function ClassColor(unit)
 	local _, class = UnitClass(unit)
+	class = PitBull4.Utils.SafeString(class)
 	local color = PitBull4.ClassColors[class] or PitBull4.ClassColors.UNKNOWN
 	return color[1] * 255, color[2] * 255, color[3] * 255
 end
 ScriptEnv.ClassColor = ClassColor
 
 local function Level(unit)
-	if ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	if ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		if UnitIsWildBattlePet(unit) or UnitIsBattlePetCompanion(unit) then
 			return UnitBattlePetLevel(unit)
 		end
 	end
-	local level = UnitLevel(unit)
-	if level <= 0 then
+	local level = SafeNumber(UnitLevel(unit), nil)
+	if not level or level <= 0 then
 		level = "??"
 	end
 	return level
@@ -522,7 +554,7 @@ end
 ScriptEnv.ShortClass = ShortClass
 
 local function Creature(unit)
-	if ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	if ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		if UnitIsWildBattlePet(unit) or UnitIsBattlePetCompanion(unit) then
 			return _G["BATTLE_PET_NAME_"..UnitBattlePetType(unit)].." "..TOOLTIP_BATTLE_PET
 		end
@@ -537,7 +569,7 @@ do
 		if UnitIsPlayer(unit) then
 			local race = UnitRace(unit)
 			return race or UNKNOWN
-		elseif UnitInPartyIsAI(unit) and C_TooltipInfo then -- XXX no C_TooltipInfo in classic yet
+		elseif UnitInPartyIsAI(unit) then
 			-- UnitRace doesn't work with AI units. UnitCreatureType does, but we prefer the actual race
 			local info = C_TooltipInfo.GetUnit(unit)
 			if info then
@@ -599,7 +631,7 @@ end
 ScriptEnv.IsPet = IsPet
 
 local function OfflineDuration(unit)
-	local offline = offline_times[UnitGUID(unit)]
+	local offline = SafeTableValue(offline_times, SafeGUID(UnitGUID(unit)))
 	offline_cache[ScriptEnv.font_string] = true
 	if offline then
 		UpdateIn(0.25)
@@ -618,12 +650,12 @@ ScriptEnv.Offline = Offline
 
 local function IsOffline(unit)
 	offline_cache[ScriptEnv.font_string] = true
-	return not not offline_times[UnitGUID(unit)]
+	return not not SafeTableValue(offline_times, SafeGUID(UnitGUID(unit)))
 end
 ScriptEnv.IsOffline = IsOffline
 
 local function DeadDuration(unit)
-	local dead_time = dead_times[UnitGUID(unit)]
+	local dead_time = SafeTableValue(dead_times, SafeGUID(UnitGUID(unit)))
 	dead_cache[ScriptEnv.font_string] = true
 	if dead_time then
 		UpdateIn(0.25)
@@ -682,11 +714,11 @@ end
 ScriptEnv.Status = Status
 
 local function HP(unit, no_fast)
-	local hp = UnitHealth(unit)
+	local hp = SafeNumber(UnitHealth(unit), 0)
 	if not no_fast then
 		hp_cache[ScriptEnv.font_string] = true
 	end
-	if hp == 1 and UnitIsGhost(unit) then
+	if hp == 1 and SafeBoolean(UnitIsGhost(unit), false) then
 		return 0
 	end
 	return hp
@@ -698,21 +730,21 @@ ScriptEnv.HP = HP
 -- it feels weird to have HP (which we need
 -- to avoid the hp = 1 while dead crap), but
 -- not have MaxHP
-local MaxHP = UnitHealthMax
+local MaxHP = function(unit) return SafeNumber(UnitHealthMax(unit), 0) end
 ScriptEnv.MaxHP = MaxHP
 
 local function Power(unit, power_type)
-	local power = UnitPower(unit, power_type)
+	local power = SafeNumber(UnitPower(unit, power_type), 0)
 
 	-- Detect mana texts for player and pet units, cache the power
 	-- and mark the font_strings for faster updating.  Allows
 	-- smoothing updating of PowerBars.
-	local guid = UnitGUID(unit)
-	if power_type == nil or UnitPowerType(unit) == power_type then
-		if guid == ScriptEnv.player_guid then
+	local guid = SafeGUID(UnitGUID(unit))
+	if power_type == nil or SafeNumber(UnitPowerType(unit), 0) == power_type then
+		if SafeEqual(guid, ScriptEnv.player_guid) then
 			ScriptEnv.player_power = power
 		  power_cache[ScriptEnv.font_string] = true
-		elseif guid == UnitGUID("pet") then
+		elseif SafeEqual(guid, SafeGUID(UnitGUID("pet"))) then
 			ScriptEnv.pet_power = power
 			power_cache[ScriptEnv.font_string] = true
 		end
@@ -723,7 +755,7 @@ end
 ScriptEnv.Power = Power
 
 -- More symmetry
-local MaxPower = UnitPowerMax
+local MaxPower = function(unit, power_type) return SafeNumber(UnitPowerMax(unit, power_type), 0) end
 ScriptEnv.MaxPower = MaxPower
 
 local function Round(number, digits)
@@ -1020,7 +1052,7 @@ ScriptEnv.RestXP = RestXP
 
 -- Pre-Dragonflight API wrapper for old texts
 local function GetFriendshipReputation(id)
-	if ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	if ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		local info = C_GossipInfo.GetFriendshipReputation(id)
 		if info.friendshipFactionID > 0 then
 			return info.friendshipFactionID, info.standing, info.maxRep, info.name, info.text, info.texture, info.reaction, info.reactionThreshold, info.nextThreshold
@@ -1048,17 +1080,17 @@ local function WatchedFactionInfo()
 		return nil
 	end
 
-	if ClassicExpansionAtLeast(LE_EXPANSION_LEGION) and C_Reputation.IsFactionParagon(faction_id) then
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
 		local paragon_value, threshold, _, has_reward = C_Reputation.GetFactionParagonInfo(faction_id)
 		min, max = 0, threshold
 		value = paragon_value % threshold
 		if has_reward then
 			value = value + threshold
 		end
-	elseif ClassicExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT) and C_Reputation.IsMajorFaction(faction_id) then
+	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and C_Reputation.IsMajorFaction(faction_id) then
 		local faction_info = C_MajorFactions.GetMajorFactionData(faction_id)
 		min, max = 0, faction_info.renownLevelThreshold
-	elseif ClassicExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA) then
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
 		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
 		local friendship_id = rep_info.friendshipFactionID
 		if friendship_id > 0 then
@@ -1118,7 +1150,7 @@ ScriptEnv.ThreatStatusColor = ThreatStatusColor
 
 local function CastData(unit)
 	spell_cast_cache[ScriptEnv.font_string] = true
-	return cast_data[UnitGUID(unit)]
+	return SafeTableValue(cast_data, unit)
 end
 ScriptEnv.CastData = CastData
 

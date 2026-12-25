@@ -1,6 +1,8 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local SafeBoolean = PitBull4.Utils.SafeBoolean
 
 local PitBull4_PhaseFader = PitBull4:NewModule("PhaseFader")
 
@@ -23,15 +25,20 @@ end
 
 function PitBull4_PhaseFader:GetOpacity(frame)
 	local unit = frame.unit
-	if not unit or (not UnitIsPlayer(unit) and not UnitInPartyIsAI(unit)) or not UnitExists(unit) or not UnitIsConnected(unit) then
+	if not unit or (not UnitIsPlayer(unit) and not (UnitInPartyIsAI and UnitInPartyIsAI(unit))) or not UnitExists(unit) or not UnitIsConnected(unit) then
 		return nil
 	end
 
-	if ClassicExpansionAtLeast(LE_EXPANSION_SHADOWLANDS) then
-		if not UnitPhaseReason(unit) then
+	if UnitPhaseReason then
+		local phaseReason = UnitPhaseReason(unit)
+		if not IsValueAccessible(phaseReason) or not phaseReason then
 			return nil
 		end
-	elseif UnitInPhase(unit) then
+	elseif UnitInPhase then
+		if SafeBoolean(UnitInPhase(unit), true) then
+			return nil
+		end
+	else
 		return nil
 	end
 

@@ -1,6 +1,8 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local SafeNumber = PitBull4.Utils.SafeNumber
+local FrameHasUnit = PitBull4.Utils.FrameHasUnit
 
 local EXAMPLE_VALUE = 0.6
 
@@ -59,6 +61,7 @@ function PitBull4_ThreatBar:GetValue(frame)
 	end
 
 	local _, _, scaled_percent = UnitDetailedThreatSituation(frame.unit, "target")
+	scaled_percent = SafeNumber(scaled_percent)
 	if not scaled_percent then
 		return nil
 	end
@@ -72,8 +75,9 @@ function PitBull4_ThreatBar:GetExampleValue(frame)
 end
 
 function PitBull4_ThreatBar:GetColor(frame, value)
-	if frame.guid then
+	if FrameHasUnit(frame) then
 		local _, status = UnitDetailedThreatSituation(frame.unit, "target")
+		status = SafeNumber(status)
 		if status then
 			return GetThreatStatusColor(status)
 		end

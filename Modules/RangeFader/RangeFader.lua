@@ -1,8 +1,13 @@
 
 local PitBull4 = _G.PitBull4
+local C_Spell = PitBull4.Compat.Spell
 local L = PitBull4.L
 
 local wow_retail = PitBull4.wow_retail
+local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
+local ExpansionAtMost = PitBull4.Compat.ExpansionAtMost
+local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local SafeBoolean = PitBull4.Utils.SafeBoolean
 local GetSpellName = C_Spell.GetSpellName
 local IsSpellInRange = C_Spell.IsSpellInRange
 
@@ -42,7 +47,7 @@ local class = UnitClassBase("player")
 if class == "DEATHKNIGHT" then
 	add_spell(enemy_spells, 47541) -- Death Coil (30)
 	add_spell(res_spells, 61999) -- Raise Ally
-	add_spell(friendly_spells, 49016, ClassicExpansionAtMost(LE_EXPANSION_CATACLYSM)) -- Unholy Frenzy (30)
+	add_spell(friendly_spells, 49016, ExpansionAtMost(LE_EXPANSION_CATACLYSM or 3)) -- Unholy Frenzy (30)
 elseif class == "DEMONHUNTER" then
 	add_spell(enemy_spells, 344862) -- Chaos Strike (Melee)
 	add_spell(long_enemy_spells, 185245) -- Torment (30)
@@ -57,7 +62,7 @@ elseif class == "EVOKER" then
 	add_spell(res_spells, 361227) -- Return (30)
 elseif class == "HUNTER" then
 	add_spell(enemy_spells, 75) -- Auto Shot (35/40)
-	add_spell(friendly_spells, 53480, ClassicExpansionAtLeast(LE_EXPANSION_WRATH_OF_THE_LICH_KING)) -- Roar of Sacrifice (40)
+	add_spell(friendly_spells, 53480, ExpansionAtLeast(LE_EXPANSION_WRATH_OF_THE_LICH_KING or 2)) -- Roar of Sacrifice (40)
 	add_spell(pet_spells, 136) -- Mend Pet (45)
 elseif class == "MAGE" then
 	-- add_spell(enemy_spells, 118) -- Polymorph (30)
@@ -81,17 +86,17 @@ elseif class == "PRIEST" then
 	add_spell(friendly_spells, 2061) -- Flash Heal (40)
 	add_spell(res_spells, 2006) -- Resurrection (30)
 elseif class == "ROGUE" then
-	add_spell(enemy_spells, 185763, ClassicExpansionAtLeast(LE_EXPANSION_LEGION)) -- Pistol Shot (20 - Outlaw)
+	add_spell(enemy_spells, 185763, ExpansionAtLeast(LE_EXPANSION_LEGION or 6)) -- Pistol Shot (20 - Outlaw)
 	add_spell(enemy_spells, 36554) -- Shadowstep (25)
 	add_spell(enemy_spells, 2094) -- Blind (10)
 	add_spell(enemy_spells, 1752) -- Sinister Strike (Melee)
-	add_spell(friendly_spells, 57934, ClassicExpansionAtLeast(LE_EXPANSION_WRATH_OF_THE_LICH_KING)) -- Tricks of the Trade (20)
+	add_spell(friendly_spells, 57934, ExpansionAtLeast(LE_EXPANSION_WRATH_OF_THE_LICH_KING or 2)) -- Tricks of the Trade (20)
 	add_spell(long_enemy_spells, 1725) -- Distract (30)
 elseif class == "SHAMAN" then
-	add_spell(enemy_spells, 188196, ClassicExpansionAtLeast(LE_EXPANSION_LEGION)) -- Lightning Bolt (40)
+	add_spell(enemy_spells, 188196, ExpansionAtLeast(LE_EXPANSION_LEGION or 6)) -- Lightning Bolt (40)
 	add_spell(enemy_spells, 8042) -- Earth Shock (20/25/40)
 	-- add_spell(enemy_spells, 57994, ClassicExpansionAtLeast(LE_EXPANSION_WRATH_OF_THE_LICH_KING)) -- Wind Shear (x/25/30)
-	add_spell(long_enemy_spells, 403, ClassicExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR)) -- Lightning Bolt (30)
+	add_spell(long_enemy_spells, 403, ExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR or 5)) -- Lightning Bolt (30)
 	add_spell(friendly_spells, 8004) -- Healing Surge (40)
 	add_spell(res_spells, 2008) -- Ancestral Spirit (30)
 elseif class == "WARLOCK" then
@@ -108,11 +113,11 @@ elseif class == "WARRIOR" then
 end
 
 local function friendly_is_in_range(unit)
-	if not InCombatLockdown() and CheckInteractDistance(unit, 1) then
+	if not InCombatLockdown() and SafeBoolean(CheckInteractDistance(unit, 1), false) then
 		return true
 	end
 
-	if UnitIsDeadOrGhost(unit) then
+	if SafeBoolean(UnitIsDeadOrGhost(unit), false) then
 		for _, name in ipairs(res_spells) do
 			if IsSpellInRange(name, unit) then
 				return true
@@ -129,7 +134,7 @@ local function friendly_is_in_range(unit)
 				return true
 			end
 		end
-	elseif not InCombatLockdown() and CheckInteractDistance(unit, 4) then -- ~28 yds
+	elseif not InCombatLockdown() and SafeBoolean(CheckInteractDistance(unit, 4), false) then -- ~28 yds
 		return true
 	end
 
@@ -137,7 +142,7 @@ local function friendly_is_in_range(unit)
 end
 
 local function pet_is_in_range(unit)
-	if not InCombatLockdown() and CheckInteractDistance(unit, 2) then
+	if not InCombatLockdown() and SafeBoolean(CheckInteractDistance(unit, 2), false) then
 		return true
 	end
 
@@ -156,7 +161,7 @@ local function pet_is_in_range(unit)
 end
 
 local function enemy_is_in_range(unit)
-	if CheckInteractDistance(unit, 2) then
+	if SafeBoolean(CheckInteractDistance(unit, 2), false) then
 		return true
 	end
 
@@ -179,12 +184,23 @@ local function enemy_is_in_long_range(unit)
 	return false
 end
 
+local function check_unit_in_range(unit, fallback_when_unchecked)
+	local in_range, checked = UnitInRange(unit)
+	if not IsValueAccessible(in_range) or (checked ~= nil and not IsValueAccessible(checked)) then
+		return true
+	end
+	if checked == false then
+		return fallback_when_unchecked
+	end
+	return SafeBoolean(in_range, true)
+end
+
 function PitBull4_RangeFader:GetOpacity(frame)
 	local unit = frame.unit
 	local db = self:GetLayoutDB(frame)
 	local check_method = db.check_method
 
-	if UnitIsUnit(unit, "player") then
+	if SafeBoolean(UnitIsUnit(unit, "player"), false) then
 		return 1
 	end
 
@@ -195,19 +211,19 @@ function PitBull4_RangeFader:GetOpacity(frame)
 			return db.out_of_range_opacity
 		end
 	elseif check_method == "helpful" then
-		if UnitInRange(unit) then
+		if check_unit_in_range(unit, true) then
 			return 1
 		else
 			return db.out_of_range_opacity
 		end
 	elseif check_method == "visible" then
-		if UnitIsVisible(unit) then
+		if SafeBoolean(UnitIsVisible(unit), true) then
 			return 1
 		else
 			return db.out_of_range_opacity
 		end
 	else -- class
-		if UnitCanAttack("player", unit) then
+		if SafeBoolean(UnitCanAttack("player", unit), false) then
 			if enemy_is_in_range(unit) then
 				return 1
 			elseif enemy_is_in_long_range(unit) then
@@ -215,9 +231,9 @@ function PitBull4_RangeFader:GetOpacity(frame)
 			else
 				return db.out_of_range_opacity
 			end
-		elseif UnitInRange(unit) then
+		elseif check_unit_in_range(unit, false) then
 			return 1
-		elseif UnitIsUnit(unit, "pet") then
+		elseif SafeBoolean(UnitIsUnit(unit, "pet"), false) then
 			if pet_is_in_range(unit) then
 				return 1
 			else

@@ -33,6 +33,11 @@ local HOSTILE_REACTION = 2
 local NEUTRAL_REACTION = 4
 local FRIENDLY_REACTION = 5
 
+local SafeGUID = PitBull4.Utils.SafeGUID
+local SafeString = PitBull4.Utils.SafeString
+local GetMouseFocus = _G.GetMouseFocus
+local GetMouseFoci = _G.GetMouseFoci
+
 local target_guid = nil
 local mouse_focus = nil
 
@@ -71,7 +76,8 @@ function PitBull4_Border:GetTextureAndColor(frame)
 		if UnitIsPlayer(unit) or UnitInPartyIsAI(unit) then
 			if db.color_by_class and (db.color_pvp_by_class or UnitIsFriend("player", unit)) then
 				local _, class = UnitClass(unit)
-				local t = PitBull4.ClassColors[class]
+				class = SafeString(class)
+				local t = class and PitBull4.ClassColors[class]
 				if t then
 					r, g, b = t[1], t[2], t[3]
 				end
@@ -259,7 +265,8 @@ function PitBull4_Border:ShouldShow(frame)
 		return true
 	end
 
-	if not target_guid or frame.guid ~= target_guid or EXEMPT_UNITS[frame.unit] then
+	local frame_guid = SafeGUID(frame.guid)
+	if not target_guid or not frame_guid or frame_guid ~= target_guid or EXEMPT_UNITS[frame.unit] then
 		return false
 	end
 
@@ -271,8 +278,9 @@ function PitBull4_Border:ShouldShow(frame)
 end
 
 function PitBull4_Border:PLAYER_TARGET_CHANGED()
-	mouse_focus = GetMouseFocus()
-	target_guid = UnitGUID("target")
+	local foci = GetMouseFoci and GetMouseFoci()
+	mouse_focus = (foci and foci[1]) or (GetMouseFocus and GetMouseFocus())
+	target_guid = SafeGUID(UnitGUID("target"))
 
 	for frame in PitBull4:IterateFrames() do
 		if frame.Border then

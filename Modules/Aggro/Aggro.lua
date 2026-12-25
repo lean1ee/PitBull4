@@ -1,6 +1,9 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
+local SafeGUID = PitBull4.Utils.SafeGUID
 
 local PitBull4_Aggro = PitBull4:NewModule("Aggro", "AceHook-3.0")
 
@@ -57,8 +60,8 @@ end
 function PitBull4_Aggro:HealthBar_GetColor(module, frame, value)
 	local unit = frame.unit
 	local db = self:GetLayoutDB(frame)
-	if unit and db.enabled and db.kind == "HealthBar" and UnitIsFriend("player", unit) then
-		local status = UnitThreatSituation(unit) or 0
+	if unit and db.enabled and db.kind == "HealthBar" and SafeBoolean(UnitIsFriend("player", unit), false) then
+		local status = SafeNumber(UnitThreatSituation(unit), 0)
 		if status > 2 then
 			local aggro_color = self.db.profile.global.aggro_color
 			return aggro_color[1], aggro_color[2], aggro_color[3], nil, true
@@ -80,8 +83,8 @@ function PitBull4_Aggro:Border_GetTextureAndColor(module, frame)
 		texture, r, g, b, a = self.hooks[module].GetTextureAndColor(module, frame)
 	end
 
-	if unit and db.enabled and db.kind == "Border" and UnitIsFriend("player", unit) then
-		local status = UnitThreatSituation(unit) or 0
+	if unit and db.enabled and db.kind == "Border" and SafeBoolean(UnitIsFriend("player", unit), false) then
+		local status = SafeNumber(UnitThreatSituation(unit), 0)
 		if status > 2 then
 			r, g, b, a = unpack(self.db.profile.global.aggro_color)
 			if not texture or texture == "None" then
@@ -105,8 +108,8 @@ function PitBull4_Aggro:Background_GetColor(module, frame)
 		r, g, b, a = self.hooks[module].GetColor(module, frame)
 	end
 
-	if unit and db.enabled and db.kind == "Background" and UnitIsFriend("player", unit) then
-		local status = UnitThreatSituation(unit) or 0
+	if unit and db.enabled and db.kind == "Background" and SafeBoolean(UnitIsFriend("player", unit), false) then
+		local status = SafeNumber(UnitThreatSituation(unit), 0)
 		if status > 2 then
 			local a2
 			r, g, b, a2 = unpack(self.db.profile.global.aggro_color)
@@ -121,26 +124,35 @@ function PitBull4_Aggro:Background_GetColor(module, frame)
 	return r, g, b, a
 end
 
-function PitBull4_Aggro:UNIT_THREAT_SITUATION_UPDATE(_, unit)
-	local guid = UnitGUID(unit or "player")
-	if not guid then return end
-
-	for frame in PitBull4:IterateFramesForGUID(guid) do
-		local db = self:GetLayoutDB(frame)
-		if db.enabled then
-			if db.kind == "HealthBar" then
-				if PitBull4_HealthBar and PitBull4_HealthBar:IsEnabled() then
-					PitBull4_HealthBar:UpdateFrame(frame)
-				end
-			elseif db.kind == "Border" then
-				if PitBull4_Border and PitBull4_Border:IsEnabled() then
-					PitBull4_Border:UpdateFrame(frame)
-				end
-			elseif db.kind == "Background" then
-				if PitBull4_Background and PitBull4_Background:IsEnabled() then
-					PitBull4_Background:UpdateFrame(frame)
-				end
+local function update_aggro_frame(self, frame)
+	local db = self:GetLayoutDB(frame)
+	if db.enabled then
+		if db.kind == "HealthBar" then
+			if PitBull4_HealthBar and PitBull4_HealthBar:IsEnabled() then
+				PitBull4_HealthBar:UpdateFrame(frame)
 			end
+		elseif db.kind == "Border" then
+			if PitBull4_Border and PitBull4_Border:IsEnabled() then
+				PitBull4_Border:UpdateFrame(frame)
+			end
+		elseif db.kind == "Background" then
+			if PitBull4_Background and PitBull4_Background:IsEnabled() then
+				PitBull4_Background:UpdateFrame(frame)
+			end
+		end
+	end
+end
+
+function PitBull4_Aggro:UNIT_THREAT_SITUATION_UPDATE(_, unit)
+	local unit_id = unit or "player"
+	local guid = SafeGUID(UnitGUID(unit_id))
+	if guid then
+		for frame in PitBull4:IterateFramesForGUID(guid) do
+			update_aggro_frame(self, frame)
+		end
+	else
+		for frame in PitBull4:IterateFramesForUnitID(unit_id) do
+			update_aggro_frame(self, frame)
 		end
 	end
 end
