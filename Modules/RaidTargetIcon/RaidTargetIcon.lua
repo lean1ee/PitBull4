@@ -5,9 +5,7 @@ local L = PitBull4.L
 
 local GetRaidTargetIndex = _G.GetRaidTargetIndex
 local UnitExists = _G.UnitExists
-local scrub = _G.scrub
-local scrubsecretvalues = _G.scrubsecretvalues
-local issecretvalue = _G.issecretvalue
+local ScrubValue = PitBull4.Compat.ScrubValue
 
 local MAX_RAID_TARGET_ICONS = 8
 local RAID_TARGET_ICON_BASE_TEXTURE = [[Interface\TargetingFrame\UI-RaidTargetingIcon_]]
@@ -42,30 +40,6 @@ PitBull4_RaidTargetIcon:SetDefaults({
     [8] = true, -- Skull
 })
 
-local function IsSecretValue(value)
-    if issecretvalue then
-        return issecretvalue(value)
-    end
-
-    return false
-end
-
-local function ScrubSecretValue(value)
-    if scrub then
-        return scrub(value)
-    end
-
-    if scrubsecretvalues then
-        return scrubsecretvalues(value)
-    end
-
-    if IsSecretValue(value) then
-        return nil
-    end
-
-    return value
-end
-
 local function IsValidRaidTargetIndex(index)
     return type(index) == "number" and index >= 1 and index <= MAX_RAID_TARGET_ICONS
 end
@@ -84,7 +58,7 @@ local function GetPublicRaidTargetIndex(unit)
     -- Midnight-safe handling:
     -- GetRaidTargetIndex has SecretReturns. Do not use a secret result for:
     -- table keys, string concatenation, comparisons, texture paths, or texcoords.
-    index = ScrubSecretValue(index)
+    index = ScrubValue(index)
 
     if not IsValidRaidTargetIndex(index) then
         return nil

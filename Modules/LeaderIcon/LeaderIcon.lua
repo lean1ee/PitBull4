@@ -6,9 +6,7 @@ local L = PitBull4.L
 
 local UnitExists = _G.UnitExists
 local UnitIsGroupLeader = _G.UnitIsGroupLeader
-local scrub = _G.scrub
-local scrubsecretvalues = _G.scrubsecretvalues
-local issecretvalue = _G.issecretvalue
+local ScrubValue = PitBull4.Compat.ScrubValue
 
 local LEADER_ICON_TEXTURE = [[Interface\GroupFrame\UI-Group-LeaderIcon]]
 
@@ -27,28 +25,12 @@ local function get_frame_unit(frame)
 	return frame.best_unit or frame.unit
 end
 
-local function scrub_secret_value(value)
-	if scrub then
-		return scrub(value)
-	end
-
-	if scrubsecretvalues then
-		return scrubsecretvalues(value)
-	end
-
-	if issecretvalue and issecretvalue(value) then
-		return nil
-	end
-
-	return value
-end
-
 local function is_public_group_leader(unit)
 	if not unit or not UnitExists(unit) then
 		return false
 	end
 
-	local is_leader = scrub_secret_value(UnitIsGroupLeader(unit))
+	local is_leader = ScrubValue(UnitIsGroupLeader(unit))
 	return type(is_leader) == "boolean" and is_leader
 end
 

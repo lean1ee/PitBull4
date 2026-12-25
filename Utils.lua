@@ -459,13 +459,13 @@ end
 -- @param unit The unit to check the classification of.
 -- @return one of "worldboss", "elite", "rareelite", "rare", "normal", "trivial", or "minus"
 function PitBull4.Utils.BetterUnitClassification(unit)
-		local classification = UnitClassification(unit)
+		local classification = SafeString(UnitClassification(unit))
 
 		if not LibBossIDs or classification == "worldboss" or classification == "normal" or classification == "minus" or classification == "trivial" then
 			return classification
 		end
 
-		local guid = UnitGUID(unit)
+		local guid = SafeGUID(UnitGUID(unit))
 		if not guid then
 			return classification
 		end

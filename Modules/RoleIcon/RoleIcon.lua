@@ -5,9 +5,7 @@ local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 
 local UnitGroupRolesAssigned = _G.UnitGroupRolesAssigned
-local scrub = _G.scrub
-local scrubsecretvalues = _G.scrubsecretvalues
-local issecretvalue = _G.issecretvalue
+local ScrubValue = PitBull4.Compat.ScrubValue
 
 local ROLE_ICON_TEXTURE = [[Interface\LFGFrame\UI-LFG-ICON-PORTRAITROLES]]
 
@@ -26,28 +24,12 @@ function PitBull4_RoleIcon:OnEnable()
 	self:RegisterEvent("PLAYER_ROLES_ASSIGNED")
 end
 
-local function scrub_secret_value(value)
-	if scrub then
-		return scrub(value)
-	end
-
-	if scrubsecretvalues then
-		return scrubsecretvalues(value)
-	end
-
-	if issecretvalue and issecretvalue(value) then
-		return nil
-	end
-
-	return value
-end
-
 local function get_public_role(frame)
 	if not UnitGroupRolesAssigned then
 		return nil
 	end
 
-	local role = scrub_secret_value(UnitGroupRolesAssigned(frame.unit))
+	local role = ScrubValue(UnitGroupRolesAssigned(frame.unit))
 	if type(role) == "string" then
 		return role
 	end

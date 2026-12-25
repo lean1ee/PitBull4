@@ -5,7 +5,8 @@ local PitBull4 = _G.PitBull4
 local C_Spell = PitBull4.Compat.Spell
 local L = PitBull4.L
 local SafeNumber = PitBull4.Utils.SafeNumber
-local scrubsecretvalues = _G.scrubsecretvalues
+local SafeString = PitBull4.Utils.SafeString
+local ScrubValue = PitBull4.Compat.ScrubValue
 
 local PitBull4_Aura = PitBull4:GetModule("Aura")
 
@@ -469,19 +470,24 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 	end
 
 	local texts = db.texts[rule]
-	local count_db = texts.count
-	local font,font_size = frame:GetFont(count_db.font, count_db.size)
 	local count_text = control.count_text
-	local count_anchor = count_db.anchor
-	local count_color = count_db.color
 	local applications = SafeNumber(aura.applications, 0)
 	local duration = SafeNumber(aura.duration, 0)
 	local expiration_time = SafeNumber(aura.expirationTime, 0)
-	count_text:ClearAllPoints()
-	count_text:SetPoint(count_anchor,control,count_anchor,count_db.offset_x,count_db.offset_y)
-	count_text:SetFont(font, font_size, "OUTLINE")
-	count_text:SetTextColor(count_color[1],count_color[2],count_color[3],count_color[4])
-	count_text:SetText(applications > 1 and tostring(applications) or "")
+	if not unchanged then
+		local count_db = texts.count
+		local font,font_size = frame:GetFont(count_db.font, count_db.size)
+		local count_anchor = count_db.anchor
+		local count_color = count_db.color
+		count_text:ClearAllPoints()
+		count_text:SetPoint(count_anchor,control,count_anchor,count_db.offset_x,count_db.offset_y)
+		count_text:SetFont(font, font_size, "OUTLINE")
+		count_text:SetTextColor(count_color[1],count_color[2],count_color[3],count_color[4])
+		count_text:SetText(applications > 1 and tostring(applications) or "")
+	elseif applications ~= control._last_applications then
+		count_text:SetText(applications > 1 and tostring(applications) or "")
+	end
+	control._last_applications = applications
 
 	if db.cooldown[rule] and duration > 0 and expiration_time > 0 then
 		local cooldown = control.cooldown
@@ -498,20 +504,22 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 
 	if db.cooldown_text[rule] and duration > 0 then
 		local cooldown_text = control.cooldown_text
-		local cooldown_text_db = texts.cooldown_text
-		local color = cooldown_text_db.color
-		local r,g,b,a = color[1],color[2],color[3],color[4]
-		font,font_size = frame:GetFont(cooldown_text_db.font, cooldown_text_db.size)
-		cooldown_text:SetFont(font, font_size, "OUTLINE")
-		cooldown_text:ClearAllPoints()
-		local anchor = cooldown_text_db.anchor
-		cooldown_text:SetPoint(anchor,control,anchor,cooldown_text_db.offset_x,cooldown_text_db.offset_y)
-		local color_by_time = cooldown_text_db.color_by_time
-		if not color_by_time then
-			cooldown_text:SetTextColor(r,g,b,a)
+		if not unchanged or not cooldown_text:IsShown() then
+			local cooldown_text_db = texts.cooldown_text
+			local color = cooldown_text_db.color
+			local r,g,b,a = color[1],color[2],color[3],color[4]
+			local font,font_size = frame:GetFont(cooldown_text_db.font, cooldown_text_db.size)
+			cooldown_text:SetFont(font, font_size, "OUTLINE")
+			cooldown_text:ClearAllPoints()
+			local anchor = cooldown_text_db.anchor
+			cooldown_text:SetPoint(anchor,control,anchor,cooldown_text_db.offset_x,cooldown_text_db.offset_y)
+			local color_by_time = cooldown_text_db.color_by_time
+			if not color_by_time then
+				cooldown_text:SetTextColor(r,g,b,a)
+			end
+			cooldown_text.color_by_time = color_by_time
+			PitBull4_Aura:EnableCooldownText(control)
 		end
-		cooldown_text.color_by_time = cooldown_text_db.color_by_time
-		PitBull4_Aura:EnableCooldownText(control)
 	else
 		PitBull4_Aura:DisableCooldownText(control)
 	end
@@ -911,9 +919,7 @@ function PitBull4_Aura:UNIT_AURA(event, unit)
 	-- once every 0.2 seconds.  We capture the GUID at the event
 	-- time because the unit ids can change between when we receive
 	-- the event and do the throttled update
-	if scrubsecretvalues then
-		unit = scrubsecretvalues(unit)
-	end
+	unit = SafeString(ScrubValue(unit))
 	if unit then
 		units_to_update[unit] = true
 	end
@@ -926,9 +932,8 @@ function PitBull4_Aura:OnUpdate()
 		return
 	end
 	if next(units_to_update) then
-		for frame in PitBull4:IterateFrames() do
-			local unit = frame.best_unit or frame.unit
-			if unit and units_to_update[unit] then
+		for unit in pairs(units_to_update) do
+			for frame in PitBull4:IterateFramesForUnitID(unit) do
 				if self:GetLayoutDB(frame).enabled then
 					self:UpdateFrame(frame)
 				else

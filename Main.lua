@@ -16,7 +16,10 @@ local addon_name = "PitBull4"
 local Utils = namespace.Utils
 local IsValueAccessible = Utils.IsValueAccessible
 local SafeGUID = Utils.SafeGUID
+local SafeString = Utils.SafeString
+local SafeNumber = Utils.SafeNumber
 local SafeEqual = Utils.SafeEqual
+local FrameHasUnit = Utils.FrameHasUnit
 local SafeTableGet = Utils.SafeTableGet
 local SafeTableSet = Utils.SafeTableSet
 
@@ -948,8 +951,10 @@ local function name_iter(state, frame)
 		return nil
 	end
 	local name,server = state.name, state.server
-	if frame.guid and frame.unit then
+	if FrameHasUnit(frame) and frame.unit then
 		local frame_name, frame_server = UnitName(frame.unit)
+		frame_name = SafeString(frame_name)
+		frame_server = SafeString(frame_server)
 		if frame_name == name and (not server and server ~= "" or server == frame_server) then
 			return frame
 		end
@@ -1896,7 +1901,7 @@ function PitBull4:CheckGUIDForUnitID(unit, is_pet)
 	local update
 	if not guid then
 		update = false
-	elseif is_pet and UnitLevel(unit) ~= 0 then
+	elseif is_pet and SafeNumber(UnitLevel(unit), 0) ~= 0 then
 		-- force an update for pets if the pet level isn't 0.  We typically
 		-- get the guid before other info about the pet is available such
 		-- as the level, pet experience, etc and this means we have to force

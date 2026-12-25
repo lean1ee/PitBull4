@@ -811,7 +811,11 @@ function UnitFrame:Update(same_guid, update_layout)
 	-- member units don't have a configured unit but a unit_group and
 	-- the unit is set by the SecureGroupHeaderTemplate instead.
 	if self.is_singleton and not self.soft_target_driver then
-		self:ProxySetAttribute("unit",classification_db.unit)
+		if not InCombatLockdown() then
+			self:ProxySetAttribute("unit", classification_db.unit)
+		elseif self:GetAttribute("unit") ~= classification_db.unit then
+			PitBull4:RunOnLeaveCombat(self.ProxySetAttribute, self, "unit", classification_db.unit)
+		end
 	end
 
 	if not FrameHasUnit(self) and not self.force_show then

@@ -2,7 +2,7 @@ local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeNumber = PitBull4.Utils.SafeNumber
-local canaccesstable = _G.canaccesstable
+local IsTableAccessible = PitBull4.Compat.IsTableAccessible
 local ShouldSpellAuraBeSecret = _G.C_Secrets and _G.C_Secrets.ShouldSpellAuraBeSecret
 
 local UnitClassBase = UnitClassBase
@@ -50,7 +50,7 @@ local function GetOverflowingPowerStacks()
 			return 0
 		end
 		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, OVERFLOWING_POWER_SPELL_ID)
-		if not ok or type(aura) ~= "table" or (canaccesstable and not canaccesstable(aura)) then
+		if not ok or type(aura) ~= "table" or not IsTableAccessible(aura) then
 			return 0
 		end
 		return SafeNumber(aura.applications, 0)

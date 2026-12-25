@@ -174,6 +174,7 @@ function SetValue_orientation:HORIZONTAL(value, extraValue, extra2Value, run_ani
 			anim:SetWidth(width * -anim.value_delta)
 			local start = set_horizontal_coord(anim, self.reverse, anim.dest_value, anim.start_value)
 			start = set_horizontal_coord(self.extra, self.reverse, start, start+extraValue)
+			start = set_horizontal_coord(self.extra2, self.reverse, start, start+extra2Value)
 			set_horizontal_coord(self.bg, self.reverse, start, 1)
 		end
 		anim.ag:Play()
@@ -1299,7 +1300,11 @@ end
 
 local function live_native_values(self)
     local current, maximum = self.raw_current, self.raw_maximum
-    if type(current) == "nil" or type(maximum) == "nil" then return end
+    if type(current) == "nil" or type(maximum) == "nil" then
+        self.__native_SetMinMaxValues(self, 0, 1)
+        self.__native_SetValue(self, 0)
+        return
+    end
     local getter = self.raw_module and self.raw_module.GetNativeValue
     if getter then
         local value = getter(self.raw_module, self.raw_frame, self.deficit)
@@ -1363,6 +1368,7 @@ function LiveStatusBar:SetAtlas(atlas)
     if atlas then
         self.barTexture:SetTexture(nil)
         self.barTexture:SetAtlas(atlas)
+        self.__native_SetStatusBarColor(self, 1, 1, 1)
     else
         self.barTexture:SetTexture(self.texture_path)
     end
@@ -1461,8 +1467,8 @@ function LiveStatusBar:GetDeficit()
     return self.deficit
 end
 function LiveStatusBar:SetIcon(path)
-    if self.icon_path == path then return end
-    self.icon_path = path
+    if PitBull4.Utils.SafeEqual(self.icon_path, path) then return end
+    self.icon_path = PitBull4.Utils.IsValueAccessible(path) and path or nil
     if path then
         if not self.icon then
             self.icon = PitBull4.Controls.MakeTexture(self, "ARTWORK")

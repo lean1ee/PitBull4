@@ -924,17 +924,31 @@ end
 
 local function set_font(font_string)
 	local font, size = font_string:GetFont()
-	local success, err = pcall(font_string.SetFont, font_string, font, size, PitBull4_LuaTexts.outline)
-	if not success then
-		local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error when calling SetFont("..tostring(font)..","..tostring(size)..","..tostring(PitBull4_LuaTexts.outline).."):\n"..err:gsub("'%?'","'SetFont)'")
+	local outline = PitBull4_LuaTexts.outline
+	if font and font_string._luatexts_font == font and font_string._luatexts_size == size and font_string._luatexts_outline == outline then
+		return
+	end
+	local success, err = pcall(font_string.SetFont, font_string, font, size, outline)
+	if success then
+		font_string._luatexts_font = font
+		font_string._luatexts_size = size
+		font_string._luatexts_outline = outline
+	else
+		local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error when calling SetFont("..tostring(font)..","..tostring(size)..","..tostring(outline).."):\n"..err:gsub("'%?'","'SetFont)'")
 		pcall(geterrorhandler(),output)
 	end
 end
 
 local function set_alpha(font_string)
-	local success, err = pcall(font_string.SetAlpha, font_string, PitBull4_LuaTexts.alpha)
-	if not success then
-		local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error when calling SetAlpha("..tostring(PitBull4_LuaTexts.alpha).."):\n"..err:gsub("'%?'","'SetAlpha)'")
+	local alpha = PitBull4_LuaTexts.alpha
+	if font_string._luatexts_alpha == alpha then
+		return
+	end
+	local success, err = pcall(font_string.SetAlpha, font_string, alpha)
+	if success then
+		font_string._luatexts_alpha = alpha
+	else
+		local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error when calling SetAlpha("..tostring(alpha).."):\n"..err:gsub("'%?'","'SetAlpha)'")
 		pcall(geterrorhandler(),output)
 	end
 end
@@ -1124,6 +1138,7 @@ end
 
 local tmp = {}
 local function fix_cast_data()
+	if not next(cast_data) then return end
 	local current_time = GetTime()
 	for cast_key, data in pairs(cast_data) do
 		tmp[cast_key] = data
@@ -1328,9 +1343,9 @@ function PitBull4_LuaTexts:OnEvent(event, unit, ...)
 		update_cast_data(event, unit, ...)
 	end
 
+	local pet_guid = pet and SafeGUID(UnitGUID("pet"))
 	for font_string in pairs(event_entry) do
 		local fs_guid = SafeGUID(font_string.frame.guid)
-		local pet_guid = SafeGUID(UnitGUID("pet"))
 		if all or (by_unit and safe_guid_equal(fs_guid, guid)) or (player and safe_guid_equal(fs_guid, player_guid)) or (pet and safe_guid_equal(fs_guid, pet_guid)) then
 			update_text(font_string,event)
 		end
@@ -1589,6 +1604,10 @@ function PitBull4_LuaTexts:RemoveFontString(font_string)
 		self.mouseover = nil
 	end
 
+	font_string._luatexts_font = nil
+	font_string._luatexts_size = nil
+	font_string._luatexts_outline = nil
+	font_string._luatexts_alpha = nil
 	font_string.frame = nil
 	texts[font_string] = nil
 end

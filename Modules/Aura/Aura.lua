@@ -11,8 +11,7 @@ local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 local GetAuraDataByAuraInstanceID = C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID
 local ShouldUnitAuraIndexBeSecret = C_Secrets and C_Secrets.ShouldUnitAuraIndexBeSecret
 local ShouldUnitAuraInstanceBeSecret = C_Secrets and C_Secrets.ShouldUnitAuraInstanceBeSecret
-local issecrettable = _G.issecrettable
-local canaccesstable = _G.canaccesstable
+local IsTableAccessible = PitBull4.Compat.IsTableAccessible
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeNumber = PitBull4.Utils.SafeNumber
 local SafeString = PitBull4.Utils.SafeString
@@ -92,11 +91,7 @@ end
 
 local function is_secret_aura_table(aura)
 	if type(aura) ~= "table" then return false end
-	if canaccesstable and not canaccesstable(aura) then return true end
-	if not issecrettable then return false end
-
-	local ok, is_secret = pcall(issecrettable, aura)
-	return not ok or is_secret
+	return not IsTableAccessible(aura)
 end
 
 -- Midnight blocks tainted callers from querying aura entries whose data is

@@ -21,8 +21,7 @@ local FRIENDLY_REACTION = 5
 
 
 local pcall = _G.pcall
-local scrubsecretvalues = _G.scrubsecretvalues
-local issecretvalue = _G.issecretvalue
+local ScrubValue = PitBull4.Compat.ScrubValue
 local function clamp_zero_to_one(value)
 	local numeric = SafeNumber(value)
 	if numeric == nil or numeric ~= numeric then
@@ -165,14 +164,7 @@ local function call_color_function(self, frame, bar_db, value, extra, icon)
 			if UnitIsPlayer(unit) or UnitInPartyIsAI(unit) then
 				if bar_db.color_by_class and (bar_db.color_pvp_by_class or UnitIsFriend("player", unit)) then
 					local _, class = UnitClass(unit)
-					if scrubsecretvalues then
-						class = scrubsecretvalues(class)
-					elseif issecretvalue then
-						local ok, is_secret = pcall(issecretvalue, class)
-						if not ok or is_secret then
-							class = nil
-						end
-					end
+					class = ScrubValue(class)
 					local t = class and PitBull4.ClassColors[class]
 					if t then
 						r, g, b = t[1], t[2], t[3]
