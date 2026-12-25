@@ -1,7 +1,4 @@
 local silent = true
---@debug@
-silent = nil
---@end-debug@
 
 local L = LibStub("AceLocale-3.0"):NewLocale("PitBull4", "enUS", true, silent)
 

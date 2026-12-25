@@ -1764,6 +1764,11 @@ local initialConfigFunction = [[
     end
 ]]
 
+local function show_boss_uninteractable(unit)
+	local func = _G.ShowBossFrameWhenUninteractable
+	return func and PitBull4.Utils.SafeBoolean(func(unit), false) or false
+end
+
 local function header_OnEvent(self, event, arg1)
 	if not self:IsShown() then return end
 
@@ -1773,7 +1778,7 @@ local function header_OnEvent(self, event, arg1)
 
 	for _, frame in self:IterateMembers() do
 		local unit = frame.unit
-		if unit and (UnitExists(unit) or ShowBossFrameWhenUninteractable(unit)) then
+		if unit and (UnitExists(unit) or show_boss_uninteractable(unit)) then
 			frame:UpdateGUID(UnitGUID(unit), true)
 		else
 			frame:UpdateGUID(nil)
@@ -1786,7 +1791,7 @@ local function frame_OnEvent(self, event, unit)
 		return
 	end
 
-	if UnitExists(self.unit) or ShowBossFrameWhenUninteractable(self.unit) then
+	if UnitExists(self.unit) or show_boss_uninteractable(self.unit) then
 		self:UpdateGUID(UnitGUID(self.unit), true)
 	end
 end
@@ -1796,7 +1801,7 @@ local function frame_OnUpdate(self, elapsed)
 	if self.elapsed < 0.5 then return end
 	self.elapsed = self.elapsed - 0.5
 
-	if UnitExists(self.unit) or ShowBossFrameWhenUninteractable(self.unit) then
+	if UnitExists(self.unit) or show_boss_uninteractable(self.unit) then
 		self:UpdateGUID(UnitGUID(self.unit))
 	end
 end
@@ -1823,11 +1828,12 @@ local function frame_OnAttributeChanged(self, key, value)
 
 		self.unit = nil
 		self.guid = nil
+		self.unit_identity_token = nil
 	end
 
 	if new_unit then
 		self.unit = new_unit
-		self.guid = UnitGUID(new_unit)
+		self:UpdateGUID(UnitGUID(new_unit), false)
 
 		PitBull4.unit_id_to_frames[new_unit][self] = true
 		PitBull4.unit_id_to_frames_with_wacky[new_unit][self] = true

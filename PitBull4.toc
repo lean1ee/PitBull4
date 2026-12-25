@@ -1,4 +1,5 @@
-## Interface: 50504
+## Interface: 16001
+## X-PitBull4-InterfaceStatus: Confirmed Forever 1.60.1 build 71619 (TOC 16001)
 ## Title: PitBull Unit Frames 4.0
 ## Notes: Dog-themed unit frames. Woof. Arf. Yip.
 ## Notes-deDE: Rahmen im Hunde-Design. Wuff-Wuff. Wau.
@@ -13,8 +14,9 @@
 ## Notes-zhTW: Dog-themed unit frames. Woof. Arf. Yip.
 ## Author: ckknight, Shekfi, Nebula
 ## SavedVariables: PitBull4DB
-## OptionalDeps: Ace3, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, LibDBIcon-1.0, LibBossIDs-1.0, LibDualSpec-1.0, Clique, Masque
+## OptionalDeps: Ace3, LibSharedMedia-3.0, AceGUI-3.0-SharedMediaWidgets, LibDBIcon-1.0, LibBossIDs-1.0, Clique, Masque
 ## Version: @project-version@
+## X-PitBull4-Manifest: PitBull4.toc
 ## IconTexture: Interface\AddOns\PitBull4\pitbull.tga
 
 ## X-Curse-Project-ID: 7522
@@ -23,4 +25,4 @@
 
 libs.xml
 load.xml
-modules_Mists.xml
+modules_Camelot.xml

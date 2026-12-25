@@ -3,33 +3,35 @@
 
 <Include file="Modules\Aggro\load.xml"/>
 <Include file="Modules\AltManaBar\load.xml"/>
-<Include file="Modules\AltPowerBar\load.xml"/>
+<!-- <Include file="Modules\AltPowerBar\load.xml"/> -->
 <!-- <Include file="Modules\ArcaneCharges\load.xml"/> -->
 <!-- <Include file="Modules\ArtifactPowerBar\load.xml"/> -->
 <Include file="Modules\Aura\load_Classic.xml"/>
 <Include file="Modules\Background\load.xml"/>
-<Include file="Modules\BattlePet\load.xml"/>
+<!-- <Include file="Modules\BattlePet\load.xml"/> -->
 <Include file="Modules\BlankSpace\load.xml"/>
 <Include file="Modules\Border\load.xml"/>
+<!-- <Include file="Modules\CastBar\load.xml"/> -->
 <Include file="Modules\CastBar\load.xml"/>
-<Include file="Modules\CastBarLatency\load.xml"/>
-<Include file="Modules\Chi\load.xml"/>
+<!-- CastBarLatency requires separate restricted-duration validation. -->
+<!-- <Include file="Modules\Chi\load.xml"/> -->
 <Include file="Modules\CombatFader\load.xml"/>
 <Include file="Modules\CombatIcon\load.xml"/>
 <Include file="Modules\CombatText\load.xml"/>
 <Include file="Modules\ComboPoints\load.xml"/>
-<!--@do-not-package@-->
-<Include file="Modules\DogTagTexts\load.xml"/>
-<!--@end-do-not-package@-->
+<!-- DogTagTexts is distributed separately when LibDogTag is present. -->
+<!-- EnergySpark_Classic is excluded pending Camelot gameplay validation. -->
 <!-- <Include file="Modules\Essence\load.xml"/> -->
 <Include file="Modules\ExperienceBar\load.xml"/>
+<!-- HappinessIcon_Classic is excluded pending Camelot gameplay validation. -->
 <Include file="Modules\HealthBar\load.xml"/>
 <Include file="Modules\HideBlizzard\load.xml"/>
 <Include file="Modules\Highlight\load.xml"/>
-<Include file="Modules\HolyPower\load.xml"/>
+<!-- <Include file="Modules\HolyPower\load.xml"/> -->
 <Include file="Modules\HostilityFader\load.xml"/>
 <Include file="Modules\LeaderIcon\load.xml"/>
 <Include file="Modules\LuaTexts\load.xml"/>
+<!-- ManaSpark_Classic is excluded pending Camelot gameplay validation. -->
 <Include file="Modules\PhaseFader\load.xml"/>
 <Include file="Modules\PhaseIcon\load.xml"/>
 <Include file="Modules\Portrait\load.xml"/>
@@ -43,8 +45,8 @@
 <Include file="Modules\RestIcon\load.xml"/>
 <Include file="Modules\ResurrectionIcon\load.xml"/>
 <Include file="Modules\RoleIcon\load.xml"/>
-<Include file="Modules\Runes_Classic\load.xml"/>
-<Include file="Modules\SoulShards_Classic\load.xml"/>
+<!-- <Include file="Modules\Runes_Classic\load.xml"/> -->
+<!-- <Include file="Modules\SoulShards_Classic\load.xml"/> -->
 <Include file="Modules\Sounds\load.xml"/>
 <!-- <Include file="Modules\SummonIcon\load.xml"/> -->
 <Include file="Modules\ThreatBar\load.xml"/>
