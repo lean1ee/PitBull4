@@ -60,36 +60,38 @@ timerFrame:SetScript("OnUpdate", function()
 	end
 end)
 
+local function read_power_value(unit, hide_no_mana, hide_no_power)
+	local max = SafeNumber(UnitPowerMax(unit))
+	local power_type = SafeNumber(UnitPowerType(unit))
+
+	if hide_no_mana and power_type ~= 0 then
+		return nil
+	elseif hide_no_power and (not max or max <= 0) then
+		return nil
+	end
+
+	if not max then
+		return nil
+	end
+	if max == 0 then
+		return 0
+	end
+
+	local current = SafeNumber(UnitPower(unit))
+	if not current then
+		return nil
+	end
+	local value = current / max
+	if value < 0 then
+		return 0
+	elseif value > 1 then
+		return 1
+	end
+	return value
+end
+
 local function get_power_value(unit, hide_no_mana, hide_no_power)
-	local ok, result = pcall(function()
-		local max = SafeNumber(UnitPowerMax(unit))
-		local power_type = SafeNumber(UnitPowerType(unit))
-
-		if hide_no_mana and power_type ~= 0 then
-			return nil
-		elseif hide_no_power and (not max or max <= 0) then
-			return nil
-		end
-
-		if not max then
-			return nil
-		end
-		if max == 0 then
-			return 0
-		end
-
-		local current = SafeNumber(UnitPower(unit))
-		if not current then
-			return nil
-		end
-		local value = current / max
-		if value < 0 then
-			return 0
-		elseif value > 1 then
-			return 1
-		end
-		return value
-	end)
+	local ok, result = pcall(read_power_value, unit, hide_no_mana, hide_no_power)
 	if ok then
 		return result
 	end

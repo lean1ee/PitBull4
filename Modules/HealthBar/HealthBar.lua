@@ -112,20 +112,24 @@ local function normalize_ratio_value(raw_current, raw_maximum)
     return clamp_zero_to_one(current / maximum)
 end
 
+local function read_normalized_health_percent(unit)
+    return normalize_percent_value(UnitHealthPercent(unit, false))
+end
+
+local function read_normalized_health_ratio(unit)
+    return normalize_ratio_value(UnitHealth(unit), UnitHealthMax(unit))
+end
+
 local function get_normalized_health_percent(unit)
     if type(UnitHealthPercent) ~= "function" then
         return nil
     end
 
     if securecallfunction then
-        return securecallfunction(function()
-            return normalize_percent_value(UnitHealthPercent(unit, false))
-        end)
+        return securecallfunction(read_normalized_health_percent, unit)
     end
 
-    local ok, normalized = pcall(function()
-        return normalize_percent_value(UnitHealthPercent(unit, false))
-    end)
+    local ok, normalized = pcall(read_normalized_health_percent, unit)
     if ok then
         return normalized
     end
@@ -135,14 +139,10 @@ end
 
 local function get_normalized_health_ratio(unit)
     if securecallfunction then
-        return securecallfunction(function()
-            return normalize_ratio_value(UnitHealth(unit), UnitHealthMax(unit))
-        end)
+        return securecallfunction(read_normalized_health_ratio, unit)
     end
 
-    local ok, normalized = pcall(function()
-        return normalize_ratio_value(UnitHealth(unit), UnitHealthMax(unit))
-    end)
+    local ok, normalized = pcall(read_normalized_health_ratio, unit)
     if ok then
         return normalized
     end

@@ -28,9 +28,9 @@ for i = 1, 5 do
 	EXEMPT_UNITS[("target"):rep(i)] = true
 end
 
-local SafeGUID = PitBull4.Utils.SafeGUID
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local UnitIsUnit = _G.UnitIsUnit
 
-local target_guid = nil
 local mouse_focus = nil
 
 function PitBull4_Highlight:OnEnable()
@@ -112,10 +112,8 @@ function PitBull4_Highlight:ShouldShow(frame)
 		return false
 	end
 
-	local ok, same_unit = pcall(function(unit)
-		return UnitIsUnit(unit, "target") and true or false
-	end, frame.unit)
-	if ok and same_unit then
+	local ok, same_unit = pcall(UnitIsUnit, frame.unit, "target")
+	if ok and SafeBoolean(same_unit, false) then
 		return true
 	end
 
@@ -123,8 +121,6 @@ function PitBull4_Highlight:ShouldShow(frame)
 end
 
 function PitBull4_Highlight:PLAYER_TARGET_CHANGED()
-	target_guid = nil
-
 	self:UpdateAll()
 end
 

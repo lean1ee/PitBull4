@@ -48,10 +48,12 @@ end
 
 local power_check
 do
+	local function read_player_power()
+		return UnitPower("player"), UnitPowerMax("player")
+	end
+
 	local function get_power()
-		local ok, current, maximum = pcall(function()
-			return UnitPower("player"), UnitPowerMax("player")
-		end)
+		local ok, current, maximum = pcall(read_player_power)
 		if not ok or not IsValueAccessible(current) or not IsValueAccessible(maximum) then
 			return nil, nil
 		end
@@ -101,6 +103,14 @@ do
 	}
 end
 
+local function read_player_health()
+	return UnitHealth("player"), UnitHealthMax("player")
+end
+
+local function read_player_power_type()
+	return UnitPowerType("player")
+end
+
 function PitBull4_CombatFader:RecalculateState()
 	-- Config mode should never depend on live secure unit values. Midnight can
 	-- expose secret numeric values here, so keep preview frames fully visible.
@@ -124,9 +134,7 @@ function PitBull4_CombatFader:RecalculateState()
 	elseif SafeBoolean(UnitExists("target"), true) then
 		state = "target"
 	else
-		local ok, health, maximum_health = pcall(function()
-			return UnitHealth("player"), UnitHealthMax("player")
-		end)
+		local ok, health, maximum_health = pcall(read_player_health)
 		if not ok or not IsValueAccessible(health) or not IsValueAccessible(maximum_health) then
 			state = "in_combat"
 			return
@@ -144,13 +152,10 @@ function PitBull4_CombatFader:RecalculateState()
 			return
 		end
 		local _, power_token
-		local function get_power_type()
-			return UnitPowerType("player")
-		end
 		if securecallfunction then
-			_, power_token = securecallfunction(get_power_type)
+			_, power_token = securecallfunction(read_player_power_type)
 		else
-			_, power_token = get_power_type()
+			_, power_token = read_player_power_type()
 		end
 		power_token = SafeString(power_token)
 		if power_token == nil then

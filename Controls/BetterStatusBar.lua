@@ -1127,23 +1127,7 @@ function BetterStatusBar:GetIcon()
 	return self.icon_path
 end
 
-local function safe_icon_path_equal(a, b)
-	if a == nil and b == nil then
-		return true
-	end
-	if a == nil or b == nil then
-		return false
-	end
-
-	local ok, equal = pcall(function(left, right)
-		return left == right
-	end, a, b)
-	if ok then
-		return equal
-	end
-
-	return false
-end
+local safe_icon_path_equal = PitBull4.Utils.SafeEqual
 
 local function safe_set_texture(texture, path)
 	if not texture then
