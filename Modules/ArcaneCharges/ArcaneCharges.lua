@@ -5,7 +5,7 @@ end
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 
-local GetSpecialization = C_SpecializationInfo.GetSpecialization or _G.GetSpecialization -- XXX wow_compat
+local GetSpecialization = PitBull4.Compat.GetSpecialization
 
 -- CONSTANTS ----------------------------------------------------------------
 

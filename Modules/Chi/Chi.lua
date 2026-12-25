@@ -5,14 +5,15 @@ end
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 
-local GetSpecialization = C_SpecializationInfo.GetSpecialization or _G.GetSpecialization -- XXX wow_compat
+local ExpansionAtMost = PitBull4.Compat.ExpansionAtMost
+local GetSpecialization = PitBull4.Compat.GetSpecialization
 
 -- CONSTANTS ----------------------------------------------------------------
 
 local SPELL_POWER_CHI = Enum.PowerType.Chi -- 12
 local CHI_SPECS = {
-	[1] = ClassicExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR), -- Brewmaster
-	[2] = ClassicExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR), -- Mistweaver
+	[1] = ExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR or 5), -- Brewmaster
+	[2] = ExpansionAtMost(LE_EXPANSION_WARLORDS_OF_DRAENOR or 5), -- Mistweaver
 	[3] = true, -- Windwalker
 }
 

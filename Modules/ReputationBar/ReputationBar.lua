@@ -2,6 +2,8 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
+local Reputation = PitBull4.Compat.Reputation
+local GetWatchedFactionInfo = Reputation.GetWatchedFactionInfo
 
 local EXAMPLE_VALUE = 0.3
 local FRIENDSHIP_REACTION_MAP = {
@@ -57,37 +59,26 @@ function PitBull4_ReputationBar:GetValue(frame)
 		return nil
 	end
 
-	local name, reaction, min, max, value, faction_id
-	if GetWatchedFactionInfo then
-		name, reaction, min, max, value, faction_id = GetWatchedFactionInfo()
-	else -- XXX wow_tww
-		local watchedFactionData = C_Reputation.GetWatchedFactionData()
-		if watchedFactionData then
-			name = watchedFactionData.name
-			reaction =  watchedFactionData.reaction
-			min = watchedFactionData.currentReactionThreshold
-			max = watchedFactionData.nextReactionThreshold
-			value = watchedFactionData.currentStanding
-			faction_id = watchedFactionData.factionID
-		end
-	end
+	local name, reaction, min, max, value, faction_id = GetWatchedFactionInfo()
 	if not name or faction_id == 0 then
 		return nil
 	end
 
-	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
-		local paragon_value, threshold, _, has_reward = C_Reputation.GetFactionParagonInfo(faction_id)
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and Reputation.IsFactionParagon and Reputation.IsFactionParagon(faction_id) then
+		local paragon_value, threshold, _, has_reward = Reputation.GetFactionParagonInfo(faction_id)
 		min, max = 0, threshold
 		value = paragon_value % threshold
 		if has_reward then
 			value = value + threshold
 		end
-	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and C_Reputation.IsMajorFaction(faction_id) then
-		local faction_info = C_MajorFactions.GetMajorFactionData(faction_id)
-		min, max = 0, faction_info.renownLevelThreshold
-	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
-		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
-		local friendship_id = rep_info.friendshipFactionID
+	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and Reputation.IsMajorFaction and Reputation.IsMajorFaction(faction_id) then
+		local faction_info = Reputation.GetMajorFactionData and Reputation.GetMajorFactionData(faction_id)
+		if faction_info then
+			min, max = 0, faction_info.renownLevelThreshold
+		end
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) and Reputation.GetFriendshipReputation then
+		local rep_info = Reputation.GetFriendshipReputation(faction_id)
+		local friendship_id = rep_info and rep_info.friendshipFactionID or 0
 		if friendship_id > 0 then
 			if rep_info.nextThreshold then
 				min, max, value = rep_info.reactionThreshold, rep_info.nextThreshold, rep_info.standing
@@ -116,43 +107,37 @@ function PitBull4_ReputationBar:GetExampleValue(frame)
 end
 
 function PitBull4_ReputationBar:GetColor(frame, value)
-	local name, reaction, faction_id, _
-	if GetWatchedFactionInfo then
-		name, reaction, _, _, _, faction_id = GetWatchedFactionInfo()
-	else -- XXX wow_tww
-		local watchedFactionData = C_Reputation.GetWatchedFactionData()
-		if watchedFactionData then
-			name = watchedFactionData.name
-			reaction =  watchedFactionData.reaction
-			faction_id = watchedFactionData.factionID
-		end
-	end
+	local name, reaction, _, _, _, faction_id = GetWatchedFactionInfo()
 	if not name or faction_id == 0 then
 		return nil
 	end
 
-	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and Reputation.IsFactionParagon and Reputation.IsFactionParagon(faction_id) then
 		reaction = "paragon"
-	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
-		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) and Reputation.GetFriendshipReputation then
+		local rep_info = Reputation.GetFriendshipReputation(faction_id)
 		if rep_info and rep_info.friendshipFactionID > 0 then
 			-- span the distinct reaction colors across however many ranks
 			local color_index = rep_info.overrideColor
-			if not color_index then
-				local rank_info = C_GossipInfo.GetFriendshipReputationRanks(rep_info.friendshipFactionID)
-				local num_colors = #FRIENDSHIP_REACTION_MAP
-				if _G.NPCFriendshipStatusBarMixin and _G.NPCFriendshipStatusBarMixin.GetColorIndex then
-					color_index = _G.NPCFriendshipStatusBarMixin:GetColorIndex(rank_info.currentLevel, rank_info.maxLevel, num_colors)
-				else
-					local max_level = math.max(1, rank_info.maxLevel or 1)
-					local level = math.min(max_level, math.max(1, rank_info.currentLevel or 1))
-					color_index = math.min(num_colors, math.max(1, math.floor((level / max_level) * num_colors + 0.5)))
-				end
-				if rep_info.reversedColor then
-					color_index = (num_colors + 1) - color_index
+			if not color_index and Reputation.GetFriendshipReputationRanks then
+				local rank_info = Reputation.GetFriendshipReputationRanks(rep_info.friendshipFactionID)
+				if rank_info then
+					local num_colors = #FRIENDSHIP_REACTION_MAP
+					if _G.NPCFriendshipStatusBarMixin and _G.NPCFriendshipStatusBarMixin.GetColorIndex then
+						color_index = _G.NPCFriendshipStatusBarMixin:GetColorIndex(rank_info.currentLevel, rank_info.maxLevel, num_colors)
+					else
+						local max_level = math.max(1, rank_info.maxLevel or 1)
+						local level = math.min(max_level, math.max(1, rank_info.currentLevel or 1))
+						color_index = math.min(num_colors, math.max(1, math.floor((level / max_level) * num_colors + 0.5)))
+					end
+					if rep_info.reversedColor then
+						color_index = (num_colors + 1) - color_index
+					end
 				end
 			end
-			reaction = FRIENDSHIP_REACTION_MAP[color_index]
+			if color_index then
+				reaction = FRIENDSHIP_REACTION_MAP[color_index]
+			end
 		end
 	end
 

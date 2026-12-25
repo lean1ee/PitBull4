@@ -1,7 +1,7 @@
 
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
-local ExpansionAtLeast = (PitBull4.Compat and PitBull4.Compat.ExpansionAtLeast) or ClassicExpansionAtLeast
+local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 
 -----------------------------------------------------------------------------
 -- luacheck: no global

@@ -56,9 +56,9 @@ local COLOR_DEFAULTS = {
 
 local GetTotemTimeLeft = _G.GetTotemTimeLeft
 local GetTotemInfo = _G.GetTotemInfo
-local GetSpellInfo = _G.GetSpellInfo
-local IsPlayerSpell = (PitBull4.Compat and PitBull4.Compat.Spell and PitBull4.Compat.Spell.IsPlayerSpell) or _G.IsPlayerSpell
-local ExpansionAtLeast = PitBull4.Compat and PitBull4.Compat.ExpansionAtLeast or ClassicExpansionAtLeast
+local C_Spell = PitBull4.Compat.Spell
+local IsPlayerSpell = C_Spell.IsPlayerSpell
+local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 
 local SafeString = PitBull4.Utils.SafeString
 local SafeEqual = PitBull4.Utils.SafeEqual
@@ -129,36 +129,18 @@ local function GetSafeTotemTimeLeft(slot)
 end
 
 local function GetSpellNameSafe(spell_id)
-	if _G.C_Spell and _G.C_Spell.GetSpellName then
-		local ok, name = pcall(_G.C_Spell.GetSpellName, spell_id)
-		if ok and not IsEmptySafeString(name) then
-			return SafeString(name)
-		end
-	end
-
-	if GetSpellInfo then
-		local ok, name = pcall(GetSpellInfo, spell_id)
-		if ok and not IsEmptySafeString(name) then
-			return SafeString(name)
-		end
+	local ok, name = pcall(C_Spell.GetSpellName, spell_id)
+	if ok and not IsEmptySafeString(name) then
+		return SafeString(name)
 	end
 
 	return nil
 end
 
 local function GetSpellTextureSafe(spell_id)
-	if _G.C_Spell and _G.C_Spell.GetSpellTexture then
-		local ok, icon = pcall(_G.C_Spell.GetSpellTexture, spell_id)
-		if ok and icon ~= nil then
-			return SafeTextureValue(icon)
-		end
-	end
-
-	if GetSpellInfo then
-		local ok, _, _, icon = pcall(GetSpellInfo, spell_id)
-		if ok and icon ~= nil then
-			return SafeTextureValue(icon)
-		end
+	local ok, icon = pcall(C_Spell.GetSpellTexture, spell_id)
+	if ok and icon ~= nil then
+		return SafeTextureValue(icon)
 	end
 
 	return nil

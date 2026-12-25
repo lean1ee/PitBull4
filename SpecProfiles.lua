@@ -206,7 +206,7 @@ function SpecProfiles.Attach(addon, database)
 		if active ~= 2 and active ~= 11 and active ~= 12 then return end
 	end
 	local getter
-	if Compat.UsesSpecializations then getter = Compat.GetSpecialization
+	if Compat.UsesSpecializations then getter = Compat.HasSpecialization and Compat.GetSpecialization or nil
 	else getter = Compat.GetActiveSpecGroup end
 	if type(getter) ~= "function" then return end
 	local store = database:GetNamespace(saved_namespace, true)

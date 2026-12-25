@@ -4,7 +4,6 @@ local C_Spell = PitBull4.Compat.Spell
 local L = PitBull4.L
 local SafeNumber = PitBull4.Utils.SafeNumber
 local IsValueAccessible = PitBull4.Utils.IsValueAccessible
-local canaccesstable = _G.canaccesstable
 local PitBull4_CastBar = PitBull4:GetModule("CastBar")
 
 -- CONSTANTS ----------------------------------------------------------------
@@ -17,7 +16,7 @@ local MAX_GCD_TIME = 1.5
 local DEFAULT_QUEUE_TIME = 300
 
 local GetTime = _G.GetTime
-local GetSpellCooldown = C_Spell.GetSpellCooldown or _G.GetSpellCooldown -- XXX Classic
+local GetSpellCooldown = C_Spell.GetSpellCooldown
 
 local function get_frame_unit(frame)
 	return frame.best_unit or frame.unit
@@ -56,17 +55,12 @@ local show_queue = true
 local show_gcd   = true
 
 local function get_safe_gcd_time(spell_id)
-	if not show_gcd or not IsValueAccessible(spell_id) or not spell_id or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then
+	if not show_gcd or not IsValueAccessible(spell_id) or not spell_id or PitBull4.wow_retail then
 		return 0
 	end
 
-	local info, duration = GetSpellCooldown(spell_id)
-	if type(info) == "table" then
-		if canaccesstable and not canaccesstable(info) then return 0 end
-		duration = info.duration
-	end
-
-	duration = SafeNumber(duration)
+	local info = GetSpellCooldown(spell_id)
+	local duration = info and SafeNumber(info.duration)
 	if duration and duration > 0 and duration <= MAX_GCD_TIME then
 		return duration
 	end

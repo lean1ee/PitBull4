@@ -72,6 +72,33 @@ function Compat.IsValueAccessible(value)
 	return true
 end
 
+local access_table = canaccesstable
+local secret_table = issecrettable
+function Compat.IsTableAccessible(tbl)
+	if tbl == nil then
+		return true
+	end
+	if access_table then
+		return access_table(tbl)
+	end
+	if secret_table then
+		local ok, is_secret = pcall(secret_table, tbl)
+		return ok and not is_secret
+	end
+	return true
+end
+
+local scrub_values = scrubsecretvalues or scrub
+function Compat.ScrubValue(value)
+	if value == nil or not Compat.IsValueAccessible(value) then
+		return nil
+	end
+	if scrub_values then
+		return scrub_values(value)
+	end
+	return value
+end
+
 local event_valid = C_EventUtils and C_EventUtils.IsEventValid
 function Compat.IsEventValid(event)
 	return event_valid ~= nil and event_valid(event)
@@ -203,12 +230,19 @@ function Spell.IsSpellInRange(spell, unit)
 end
 
 function Spell.GetSpellCooldown(spell)
+	if spell == nil or not Compat.IsValueAccessible(spell) then
+		return nil
+	end
 	if native_cooldown then
-		return native_cooldown(spell)
+		local ok, info = pcall(native_cooldown, spell)
+		if ok and type(info) == "table" and Compat.IsTableAccessible(info) then
+			return info
+		end
+		return nil
 	end
 	if legacy_cooldown then
-		local start, duration, enabled, rate = legacy_cooldown(spell)
-		if start ~= nil then
+		local ok, start, duration, enabled, rate = pcall(legacy_cooldown, spell)
+		if ok and start ~= nil then
 			return { startTime = start, duration = duration, isEnabled = enabled == 1 or enabled == true, modRate = rate or 1 }
 		end
 	end
@@ -254,8 +288,48 @@ function Spell.IsSpellKnown(spell, is_pet)
 end
 
 local specs = C_SpecializationInfo or {}
-Compat.GetSpecialization = specs.GetSpecialization or GetSpecialization
+local native_get_spec = specs.GetSpecialization or GetSpecialization
+Compat.HasSpecialization = type(native_get_spec) == "function"
+function Compat.GetSpecialization(...)
+	if native_get_spec then
+		return native_get_spec(...)
+	end
+end
 Compat.GetActiveSpecGroup = specs.GetActiveSpecGroup or GetActiveSpecGroup
+
+local native_reputation = C_Reputation or {}
+local native_gossip = C_GossipInfo or {}
+local native_major_factions = C_MajorFactions or {}
+local legacy_watched_faction_info = GetWatchedFactionInfo
+local native_watched_faction_data = native_reputation.GetWatchedFactionData
+
+local Reputation = {
+	IsFactionParagon = native_reputation.IsFactionParagon,
+	GetFactionParagonInfo = native_reputation.GetFactionParagonInfo,
+	IsMajorFaction = native_reputation.IsMajorFaction,
+	GetMajorFactionData = native_major_factions.GetMajorFactionData,
+	GetFriendshipReputation = native_gossip.GetFriendshipReputation,
+	GetFriendshipReputationRanks = native_gossip.GetFriendshipReputationRanks,
+}
+Compat.Reputation = Reputation
+
+function Reputation.GetWatchedFactionInfo()
+	if legacy_watched_faction_info then
+		return legacy_watched_faction_info()
+	end
+	if native_watched_faction_data then
+		local data = native_watched_faction_data()
+		if data then
+			return data.name, data.reaction, data.currentReactionThreshold, data.nextReactionThreshold, data.currentStanding, data.factionID
+		end
+	end
+end
+Compat.GetWatchedFactionInfo = Reputation.GetWatchedFactionInfo
+
+local native_pvp = C_PvP or {}
+Compat.PvP = {
+	GetHonorRewardInfo = native_pvp.GetHonorRewardInfo,
+}
 
 local build_info = GetBuildInfo
 function Compat.GetClientInfo()

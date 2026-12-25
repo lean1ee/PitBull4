@@ -7,7 +7,7 @@ local IsValueAccessible = PitBull4.Utils.IsValueAccessible
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeNumber = PitBull4.Utils.SafeNumber
 local SafeString = PitBull4.Utils.SafeString
-local IsPlayerSpell = (PitBull4.Compat and PitBull4.Compat.Spell and PitBull4.Compat.Spell.IsPlayerSpell) or _G.IsPlayerSpell
+local IsPlayerSpell = PitBull4.Compat.Spell.IsPlayerSpell
 
 local PitBull4_CombatFader = PitBull4:NewModule("CombatFader")
 

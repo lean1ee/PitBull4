@@ -5,8 +5,11 @@ local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 local HAS_LEGION_PVP = ExpansionAtLeast(LE_EXPANSION_LEGION or 6)
-local C_PvP = _G.C_PvP
-local C_Secrets = _G.C_Secrets
+local GetHonorRewardInfo = PitBull4.Compat.PvP.GetHonorRewardInfo
+local IsUnitIdentitySecret = PitBull4.Utils.IsUnitIdentitySecret
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeNumber = PitBull4.Utils.SafeNumber
+local SafeString = PitBull4.Utils.SafeString
 
 local UnitFactionGroup = _G.UnitFactionGroup
 local UnitHonorLevel = _G.UnitHonorLevel
@@ -14,11 +17,6 @@ local UnitIsFriend = _G.UnitIsFriend
 local UnitIsMercenary = _G.UnitIsMercenary
 local UnitIsPVP = _G.UnitIsPVP
 local UnitIsPVPFreeForAll = _G.UnitIsPVPFreeForAll
-local scrub = _G.scrub
-local scrubsecretvalues = _G.scrubsecretvalues
-local issecretvalue = _G.issecretvalue
-
-local ShouldUnitIdentityBeSecret = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
 
 local PitBull4_PvPIcon = PitBull4:NewModule("PvPIcon")
 
@@ -55,42 +53,17 @@ local TEX_COORDS = {
 	[ [[Interface\TargetingFrame\UI-PVP-Alliance]] ] = {0.07, 0.58, 0.06, 0.57},
 }
 
-local function scrub_secret_value(value)
-	if scrub then
-		return scrub(value)
-	end
-
-	if scrubsecretvalues then
-		return scrubsecretvalues(value)
-	end
-
-	if issecretvalue and issecretvalue(value) then
-		return nil
-	end
-
-	return value
-end
-
-local function is_public_true(value)
-	value = scrub_secret_value(value)
-	return type(value) == "boolean" and value
-end
-
-local function is_unit_identity_secret(unit)
-	return ShouldUnitIdentityBeSecret and is_public_true(ShouldUnitIdentityBeSecret(unit)) or false
-end
-
 local function get_public_honor_badge(unit)
-	if not UnitHonorLevel or not C_PvP or not C_PvP.GetHonorRewardInfo then
+	if not UnitHonorLevel or not GetHonorRewardInfo then
 		return nil
 	end
 
-	local honor_level = scrub_secret_value(UnitHonorLevel(unit))
-	if type(honor_level) ~= "number" then
+	local honor_level = SafeNumber(UnitHonorLevel(unit))
+	if not honor_level then
 		return nil
 	end
 
-	local honor_reward_info = C_PvP.GetHonorRewardInfo(honor_level)
+	local honor_reward_info = GetHonorRewardInfo(honor_level)
 	return honor_reward_info and honor_reward_info.badgeFileDataID or nil
 end
 
@@ -106,12 +79,12 @@ end
 function PitBull4_PvPIcon:GetTexture(frame)
 	local unit = frame.unit
 	local show_prestige = self:GetLayoutDB(frame).show_prestige
-	if is_unit_identity_secret(unit) then
+	if IsUnitIdentitySecret(unit) then
 		return nil
 	end
 
-	local faction = scrub_secret_value(UnitFactionGroup(unit))
-	if is_public_true(UnitIsPVPFreeForAll(unit)) then
+	local faction = SafeString(UnitFactionGroup(unit))
+	if SafeBoolean(UnitIsPVPFreeForAll(unit), false) then
 		if show_prestige and HAS_LEGION_PVP then -- XXX Legion added the prestige system, BfA simplified it (and added C_PvP.GetHonorRewardInfo)
 			local honor_badge = get_public_honor_badge(unit)
 			if honor_badge then
@@ -119,10 +92,10 @@ function PitBull4_PvPIcon:GetTexture(frame)
 			end
 		end
 		return [[Interface\TargetingFrame\UI-PVP-FFA]]
-	elseif type(faction) == "string" and faction ~= "Neutral" and is_public_true(UnitIsPVP(unit)) then
+	elseif faction and faction ~= "Neutral" and SafeBoolean(UnitIsPVP(unit), false) then
 		if HAS_LEGION_PVP then
 			-- Handle "Mercenary Mode" for player
-			if unit == "player" and is_public_true(UnitIsMercenary(unit)) then
+			if unit == "player" and UnitIsMercenary and SafeBoolean(UnitIsMercenary(unit), false) then
 				faction = OPPOSITE_PLAYER_FACTION[faction] or faction
 			end
 			if show_prestige then
@@ -143,14 +116,14 @@ function PitBull4_PvPIcon:GetExampleTexture(frame)
 		return [[Interface\TargetingFrame\UI-PVP-FFA]]
 	end
 
-	local player_faction = scrub_secret_value(UnitFactionGroup("player"))
-	if type(player_faction) ~= "string" or player_faction == "Neutral" then
+	local player_faction = SafeString(UnitFactionGroup("player"))
+	if not player_faction or player_faction == "Neutral" then
 		player_faction = "FFA"
 	end
 
 	local is_friendly = FRIENDLY_CLASSIFICATIONS[classification] == true
 	if not is_friendly and frame.unit then
-		is_friendly = is_public_true(UnitIsFriend("player", frame.unit))
+		is_friendly = SafeBoolean(UnitIsFriend("player", frame.unit), false)
 	end
 	if is_friendly then
 		return [[Interface\TargetingFrame\UI-PVP-]] .. player_faction

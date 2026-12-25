@@ -3,6 +3,8 @@
 local PitBull4 = _G.PitBull4
 local C_Spell = PitBull4.Compat.Spell
 local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
+local Reputation = PitBull4.Compat.Reputation
+local GetWatchedFactionInfo = Reputation.GetWatchedFactionInfo
 local L = PitBull4.L
 local PitBull4_LuaTexts = PitBull4:GetModule("LuaTexts")
 
@@ -1033,9 +1035,9 @@ ScriptEnv.RestXP = RestXP
 
 -- Pre-Dragonflight API wrapper for old texts
 local function GetFriendshipReputation(id)
-	if ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
-		local info = C_GossipInfo.GetFriendshipReputation(id)
-		if info.friendshipFactionID > 0 then
+	if ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) and Reputation.GetFriendshipReputation then
+		local info = Reputation.GetFriendshipReputation(id)
+		if info and info.friendshipFactionID > 0 then
 			return info.friendshipFactionID, info.standing, info.maxRep, info.name, info.text, info.texture, info.reaction, info.reactionThreshold, info.nextThreshold
 		end
 	end
@@ -1043,37 +1045,26 @@ end
 ScriptEnv.GetFriendshipReputation = GetFriendshipReputation
 
 local function WatchedFactionInfo()
-	local name, reaction, min, max, value, faction_id
-	if GetWatchedFactionInfo then
-		name, reaction, min, max, value, faction_id = GetWatchedFactionInfo()
-	else -- XXX wow_tww
-		local watchedFactionData = C_Reputation.GetWatchedFactionData()
-		if watchedFactionData then
-			name = watchedFactionData.name
-			reaction =  watchedFactionData.reaction
-			min = watchedFactionData.currentReactionThreshold
-			max = watchedFactionData.nextReactionThreshold
-			value = watchedFactionData.currentStanding
-			faction_id = watchedFactionData.factionID
-		end
-	end
+	local name, reaction, min, max, value, faction_id = GetWatchedFactionInfo()
 	if not name then
 		return nil
 	end
 
-	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and C_Reputation.IsFactionParagon(faction_id) then
-		local paragon_value, threshold, _, has_reward = C_Reputation.GetFactionParagonInfo(faction_id)
+	if ExpansionAtLeast(LE_EXPANSION_LEGION or 6) and Reputation.IsFactionParagon and Reputation.IsFactionParagon(faction_id) then
+		local paragon_value, threshold, _, has_reward = Reputation.GetFactionParagonInfo(faction_id)
 		min, max = 0, threshold
 		value = paragon_value % threshold
 		if has_reward then
 			value = value + threshold
 		end
-	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and C_Reputation.IsMajorFaction(faction_id) then
-		local faction_info = C_MajorFactions.GetMajorFactionData(faction_id)
-		min, max = 0, faction_info.renownLevelThreshold
-	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) then
-		local rep_info = C_GossipInfo.GetFriendshipReputation(faction_id)
-		local friendship_id = rep_info.friendshipFactionID
+	elseif ExpansionAtLeast(LE_EXPANSION_DRAGONFLIGHT or 9) and Reputation.IsMajorFaction and Reputation.IsMajorFaction(faction_id) then
+		local faction_info = Reputation.GetMajorFactionData and Reputation.GetMajorFactionData(faction_id)
+		if faction_info then
+			min, max = 0, faction_info.renownLevelThreshold
+		end
+	elseif ExpansionAtLeast(LE_EXPANSION_MISTS_OF_PANDARIA or 4) and Reputation.GetFriendshipReputation then
+		local rep_info = Reputation.GetFriendshipReputation(faction_id)
+		local friendship_id = rep_info and rep_info.friendshipFactionID or 0
 		if friendship_id > 0 then
 			if rep_info.nextThreshold then
 				min, max, value = rep_info.reactionThreshold, rep_info.nextThreshold, rep_info.standing

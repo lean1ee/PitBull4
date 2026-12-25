@@ -5,7 +5,7 @@ PitBull4 = PitBull4 or _G.PitBull4
 local canaccesstable = _G.canaccesstable
 local canaccessvalue = _G.canaccessvalue
 local issecretvalue = _G.issecretvalue
-local scrubsecretvalues = _G.scrubsecretvalues
+local scrubsecretvalues = _G.scrubsecretvalues or _G.scrub
 
 local L = PitBull4.L or LibStub("AceLocale-3.0"):GetLocale("PitBull4")
 PitBull4.L = L

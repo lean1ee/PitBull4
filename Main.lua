@@ -1704,8 +1704,7 @@ end
 local timerFrame = CreateFrame("Frame")
 timerFrame:Hide()
 
-local restricted_actions = _G.C_RestrictedActions
-local restriction_state_func = (restricted_actions and restricted_actions.GetAddOnRestrictionState) or _G.GetAddOnRestrictionState
+local restriction_state_func = Compat.GetRestrictionState
 local restriction_state_enum = _G.Enum and _G.Enum.AddOnRestrictionState
 local restriction_type_enum = _G.Enum and _G.Enum.AddOnRestrictionType
 local combat_restriction_type = restriction_type_enum and restriction_type_enum.Combat or nil
