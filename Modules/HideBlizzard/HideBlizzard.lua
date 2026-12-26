@@ -293,7 +293,7 @@ function hiders:target()
 end
 
 function hiders:focus()
-	track_frames(false, FocusFrame, FocusFrameToT)
+	track_frames(true, FocusFrame, FocusFrameToT)
 end
 
 function hiders:castbar()

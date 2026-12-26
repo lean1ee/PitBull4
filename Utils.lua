@@ -536,3 +536,28 @@ function PitBull4.Utils.GetRelativeFrame(relative_to)
 		error("PitBull4 found an unknown prefix string on the relative_to setting: "..relative_to)
 	end
 end
+
+local IMPOSSIBLE_DIFFICULTY_COLOR = { r = 1, g = 0.1, b = 0.1 }
+
+--- Return the difficulty color table for a unit, matching Blizzard's TargetFrame.
+-- @param unit the UnitID to query
+-- @return table with r, g, b fields
+function Utils.GetUnitDifficultyColor(unit)
+	local level = SafeNumber(UnitLevel(unit), 0)
+	if level <= 0 then
+		return (QuestDifficultyColors and QuestDifficultyColors["impossible"]) or IMPOSSIBLE_DIFFICULTY_COLOR
+	end
+	if C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer and GetDifficultyColor then
+		local difficulty = C_PlayerInfo.GetContentDifficultyCreatureForPlayer(unit)
+		if IsValueAccessible(difficulty) and difficulty ~= nil then
+			local color = GetDifficultyColor(difficulty)
+			if color then
+				return color
+			end
+		end
+	end
+	if GetQuestDifficultyColor then
+		return GetQuestDifficultyColor(level) or IMPOSSIBLE_DIFFICULTY_COLOR
+	end
+	return (QuestDifficultyColors and QuestDifficultyColors["impossible"]) or IMPOSSIBLE_DIFFICULTY_COLOR
+end

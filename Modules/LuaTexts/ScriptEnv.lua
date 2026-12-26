@@ -442,12 +442,11 @@ end
 ScriptEnv.Level = Level
 
 local function DifficultyColor(unit)
-	local level = Level(unit)
-	if level == "??" then
-		level = 99
+	local color = PitBull4.Utils.GetUnitDifficultyColor(unit)
+	if not color then
+		return 255, 255, 255
 	end
-	local color = GetQuestDifficultyColor(level)
-	return color.r * 255, color.g * 255, color.b * 255
+	return (color.r or 1) * 255, (color.g or 1) * 255, (color.b or 1) * 255
 end
 ScriptEnv.DifficultyColor = DifficultyColor
 

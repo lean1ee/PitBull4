@@ -33,6 +33,10 @@ local PitBull4 = _G.PitBull4
 local DEBUG = PitBull4.DEBUG
 local expect = PitBull4.expect
 
+local function safe_number(value, fallback)
+	return PitBull4.Utils.SafeNumber(value, fallback)
+end
+
 local UnitFrame = PitBull4.UnitFrame
 
 local new, del = PitBull4.new, PitBull4.del
@@ -328,7 +332,7 @@ local function update_bar_layout(frame)
 		left_bars, right_bars = right_bars, left_bars
 	end
 
-	local frame_width, frame_height = frame:GetWidth(), frame:GetHeight()
+	local frame_width, frame_height = safe_number(frame:GetWidth(), 0), safe_number(frame:GetHeight(), 0)
 
 	local layout = frame.layout
 
@@ -367,7 +371,11 @@ local function update_bar_layout(frame)
 			-- but first we need to set a bogus point temporarily so that GetHeight/Width calculate the set size not the effective
 			-- size after applying the anchor.  ClearAllPoints does not reposition the frame/put the size back.
 			bar:SetPoint("LEFT")
-			local bar_scale = bar_height / math.max(bar:GetHeight(), bar:GetWidth())
+			local bar_dim = math.max(safe_number(bar:GetHeight(), 0), safe_number(bar:GetWidth(), 0))
+			local bar_scale = bar_dim > 0 and (bar_height / bar_dim) or 1
+			if bar_scale == 0 then
+				bar_scale = 1
+			end
 			bar:SetScale(bar_scale)
 			bar_width = bar_height
 			bar:ClearAllPoints()
@@ -396,7 +404,11 @@ local function update_bar_layout(frame)
 			-- but first we need to set a bogus point temporarily so that GetHeight/Width calculate the set size not the effective
 			-- size after applying the anchor.  ClearAllPoints does not reposition the frame/put the size back.
 			bar:SetPoint("RIGHT")
-			local bar_scale = bar_height / math.max(bar:GetHeight(), bar:GetWidth())
+			local bar_dim = math.max(safe_number(bar:GetHeight(), 0), safe_number(bar:GetWidth(), 0))
+			local bar_scale = bar_dim > 0 and (bar_height / bar_dim) or 1
+			if bar_scale == 0 then
+				bar_scale = 1
+			end
 			bar:SetScale(bar_scale)
 			bar_width = bar_height
 			bar:ClearAllPoints()
@@ -512,7 +524,10 @@ local function get_half_width(frame, indicators_and_texts)
 			num = num + scale * ASSUMED_TEXT_WIDTH * (element_db and element_db.size or 1)
 		else
 			-- an indicator
-			num = num + scale * (element_db and element_db.size or 1) * layout_db.indicator_size * element:GetWidth() / element:GetHeight() * (element.height or 1)
+			local el_width = safe_number(element:GetWidth(), 0)
+			local el_height = safe_number(element:GetHeight(), 0)
+			local aspect = (el_width > 0 and el_height > 0) and (el_width / el_height) or 1
+			num = num + (scale or 1) * (element_db and element_db.size or 1) * layout_db.indicator_size * aspect * (element.height or 1)
 		end
 	end
 
@@ -1491,10 +1506,9 @@ local function update_indicator_and_text_layout(frame)
 			end
 
 			if INDICATOR_MODULE_TYPES[module.module_type] then
-				local size = indicator_size * element_db.size
-				local unscaled_height = element:GetHeight()
+				local unscaled_height = safe_number(element:GetHeight(), 0)
 				local height_multiplier = element.height or 1
-				local scale = indicator_size / unscaled_height * element_db.size * height_multiplier
+				local scale = unscaled_height > 0 and (indicator_size / unscaled_height * element_db.size * height_multiplier) or 1
 				if scale == 0 then -- size or height are somehow 0?
 					scale = 1
 				end
@@ -1502,7 +1516,8 @@ local function update_indicator_and_text_layout(frame)
 				scale_cache[element] = scale
 			else
 				local _, size = element:GetFont()
-				scale_cache[element] = size / DEFAULT_FONT_SIZE
+				local safe_size = safe_number(size, DEFAULT_FONT_SIZE)
+				scale_cache[element] = safe_size / DEFAULT_FONT_SIZE
 			end
 
 			element:ClearAllPoints()

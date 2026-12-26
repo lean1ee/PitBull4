@@ -2,7 +2,9 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local GetFrameUnitIdentity = PitBull4.Utils.GetFrameUnitIdentity
+local IsUnitIdentitySecret = PitBull4.Utils.IsUnitIdentitySecret
 local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeString = PitBull4.Utils.SafeString
 
 local PitBull4_Background = PitBull4:NewModule("Background")
 
@@ -22,6 +24,7 @@ function PitBull4_Background:OnEnable()
 end
 
 function PitBull4_Background:UNIT_PORTRAIT_UPDATE(event, unit)
+	unit = SafeString(unit)
 	if not unit then return end
 	self:UpdateForUnitID(unit)
 	local guid = PitBull4.Utils.SafeGUID(UnitGUID(unit))
@@ -62,7 +65,10 @@ function PitBull4_Background:UpdateFrame(frame)
 	local unit = frame.unit
 	local falling_back = false
 	local show_boss = _G.ShowBossFrameWhenUninteractable
-	if not unit or (not UnitExists(unit) and not (show_boss and SafeBoolean(show_boss(unit), false))) or not UnitIsConnected(unit) or not UnitIsVisible(unit) then
+	if not unit
+		or (not SafeBoolean(UnitExists(unit), false) and not (show_boss and SafeBoolean(show_boss(unit), false)))
+		or not SafeBoolean(UnitIsConnected(unit), false)
+		or not SafeBoolean(UnitIsVisible(unit), false) then
 		falling_back = true
 	end
 
@@ -84,11 +90,11 @@ function PitBull4_Background:UpdateFrame(frame)
 
 	portrait.guid = identity
 	portrait:ClearModel()
-	if not falling_back then
+	if not falling_back and not IsUnitIdentitySecret(unit) then
 		portrait:SetUnit(frame.unit)
 		portrait:SetPortraitZoom(1)
 		portrait:SetPosition(0, 0, 0)
-	elseif layout_db.fallback_style == "three_dimensional" then
+	elseif falling_back and layout_db.fallback_style == "three_dimensional" then
 		portrait:SetModelScale(1)
 		portrait:SetModel([[Interface\Buttons\talktomequestionmark.m2]])
 		portrait:SetPosition(-0.55, 0, 0)

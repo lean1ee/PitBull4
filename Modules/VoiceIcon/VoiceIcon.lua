@@ -2,6 +2,11 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 
+local FrameHasUnit = PitBull4.Utils.FrameHasUnit
+local IsUnitIdentitySecret = PitBull4.Utils.IsUnitIdentitySecret
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeGUID = PitBull4.Utils.SafeGUID
+
 -- luacheck: globals VoiceActivityManager
 
 local PitBull4_VoiceIcon = PitBull4:NewModule("VoiceIcon")
@@ -83,7 +88,12 @@ function PitBull4_VoiceIcon:UpdateFrame(frame)
 		self:ClearFrame(frame)
 	end
 
-	if not frame.guid or not UnitIsPlayer(frame.unit) then
+	if not FrameHasUnit(frame) or not SafeBoolean(UnitIsPlayer(frame.unit), false) or IsUnitIdentitySecret(frame.unit) then
+		return self:ClearFrame(frame)
+	end
+
+	local guid = SafeGUID(frame.guid)
+	if not guid then
 		return self:ClearFrame(frame)
 	end
 
@@ -93,7 +103,7 @@ function PitBull4_VoiceIcon:UpdateFrame(frame)
 		VoiceActivityManager.externalNotificationTemplates["VoiceActivityNotificationPitBull4Template"] = true
 	end
 	-- Just use the Blizzard system. The API has come a long way since UnitIsTalking(unit)
-	VoiceActivityManager:RegisterFrameForVoiceActivityNotifications(frame, frame.guid, nil, "VoiceActivityNotificationPitBull4Template", "Button", notificationCreatedCallback)
+	VoiceActivityManager:RegisterFrameForVoiceActivityNotifications(frame, guid, nil, "VoiceActivityNotificationPitBull4Template", "Button", notificationCreatedCallback)
 
 	-- Layout updates are performed in the callbacks
 	return false
