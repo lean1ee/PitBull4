@@ -2,6 +2,12 @@ local PitBull4 = _G.PitBull4
 
 local DEBUG = PitBull4.DEBUG
 local expect = PitBull4.expect
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+
+local function is_color_accessible(r, g, b)
+	return IsValueAccessible(r) and IsValueAccessible(g) and IsValueAccessible(b)
+		and type(r) == "number" and type(g) == "number" and type(b) == "number"
+end
 
 -- everything in here will be added to the controls verbatim
 local BetterStatusBar = {
@@ -26,6 +32,7 @@ local BetterStatusBar = {
 	extra2G = false,
 	extra2B = false,
 	extra2A = false,
+	color_is_secret = false,
 	icon_path = nil,
 	icon_position = true,
 }
@@ -770,6 +777,7 @@ BetterStatusBar.GetStatusBarTexture = BetterStatusBar.GetTexture
 
 function BetterStatusBar:SetAtlas(atlas)
 	if atlas then
+		self.color_is_secret = false
 		self.fg:SetAtlas(atlas)
 		self.fg:SetVertexColor(1, 1, 1)
 	else
@@ -786,16 +794,25 @@ BetterStatusBar.GetStatusBarAltas = BetterStatusBar.GetAtlas
 
 -- if extra color is not set, it'll take on this variance of the normal color
 local function normal_to_extra_color(r, g, b)
+	if not is_color_accessible(r, g, b) then
+		return 0.5, 0.5, 0.5
+	end
 	return (r + 0.25)/1.5, (g + 0.25)/1.5, (b + 0.25)/1.5
 end
 
 -- if extra2 color is not set, it'll take on this variance of the normal color
 local function normal_to_extra2_color(r, g, b)
+	if not is_color_accessible(r, g, b) then
+		return 0.4, 0.4, 0.4
+	end
 	return (r + 0.25)/1.75, (g + 0.25)/1.75, (b + 0.25)/1.75
 end
 
 -- if bg color is not set, it'll take on this variance of the normal color
 local function normal_to_bg_color(r, g, b)
+	if not is_color_accessible(r, g, b) then
+		return 0.2, 0.2, 0.2
+	end
 	return (r + 0.2)/3, (g + 0.2)/3, (b + 0.2)/3
 end
 
@@ -803,6 +820,9 @@ end
 local function get_extra_color(self)
 	if self.extraR then
 		return self.extraR, self.extraG, self.extraB
+	end
+	if self.color_is_secret then
+		return 0.5, 0.5, 0.5
 	end
 
 	local r, g, b = self.fg:GetVertexColor()
@@ -814,6 +834,9 @@ local function get_extra2_color(self)
 	if self.extra2R then
 		return self.extra2R, self.extra2G, self.extra2B
 	end
+	if self.color_is_secret then
+		return 0.4, 0.4, 0.4
+	end
 
 	local r, g, b = self.fg:GetVertexColor()
 	return normal_to_extra2_color(r, g, b)
@@ -823,6 +846,9 @@ end
 local function get_bg_color(self)
 	if self.bgR then
 		return self.bgR, self.bgG, self.bgB
+	end
+	if self.color_is_secret then
+		return 0.2, 0.2, 0.2
 	end
 
 	local r, g, b = self.fg:GetVertexColor()
@@ -837,18 +863,22 @@ end
 -- @param b the blue value [0, 1]
 -- @usage bar:SetColor(1, 0.82, 0)
 function BetterStatusBar:SetColor(r, g, b)
+	local accessible = is_color_accessible(r, g, b)
 	if DEBUG then
 		expect(r, 'typeof', 'number')
-		expect(r, '>=', 0)
-		expect(r, '<=', 1)
 		expect(g, 'typeof', 'number')
-		expect(g, '>=', 0)
-		expect(g, '<=', 1)
 		expect(b, 'typeof', 'number')
-		expect(b, '>=', 0)
-		expect(b, '<=', 1)
+		if accessible then
+			expect(r, '>=', 0)
+			expect(r, '<=', 1)
+			expect(g, '>=', 0)
+			expect(g, '<=', 1)
+			expect(b, '>=', 0)
+			expect(b, '<=', 1)
+		end
 	end
 
+	self.color_is_secret = not accessible
 	self.fg:SetVertexColor(r, g, b)
 	self.extra:SetVertexColor(get_extra_color(self))
 	self.extra2:SetVertexColor(get_extra2_color(self))
@@ -908,25 +938,38 @@ end
 -- @usage bar:SetBackgroundColor(0.5, 0.41, 0)
 -- @usage bar:SetBackgroundColor()
 function BetterStatusBar:SetBackgroundColor(br, bg, bb)
+	local has_color = type(br) == "number" and type(bg) == "number" and type(bb) == "number"
+	local accessible = has_color and is_color_accessible(br, bg, bb)
 	if DEBUG then
 		expect(br, 'typeof', 'number;nil')
 		if type(br) == "number" then
-			expect(br, '>=', 0)
-			expect(br, '<=', 1)
 			expect(bg, 'typeof', 'number')
-			expect(bg, '>=', 0)
-			expect(bg, '<=', 1)
 			expect(bb, 'typeof', 'number')
-			expect(bb, '>=', 0)
-			expect(bb, '<=', 1)
+			if accessible then
+				expect(br, '>=', 0)
+				expect(br, '<=', 1)
+				expect(bg, '>=', 0)
+				expect(bg, '<=', 1)
+				expect(bb, '>=', 0)
+				expect(bb, '<=', 1)
+			end
 		else
 			expect(bg, 'typeof', 'nil')
 			expect(bb, 'typeof', 'nil')
 		end
 	end
 
-	self.bgR, self.bgG, self.bgB = br or false, bg or false, bb or false
-	self.bg:SetVertexColor(get_bg_color(self))
+	if has_color then
+		if accessible then
+			self.bgR, self.bgG, self.bgB = br, bg, bb
+		else
+			self.bgR, self.bgG, self.bgB = false, false, false
+		end
+		self.bg:SetVertexColor(br, bg, bb)
+	else
+		self.bgR, self.bgG, self.bgB = false, false, false
+		self.bg:SetVertexColor(get_bg_color(self))
+	end
 end
 
 --- Get the background color of the bar
@@ -977,25 +1020,38 @@ end
 -- @usage bar:SetExtraColor(0.8, 0.6, 0)
 -- @usage bar:SetExtraColor()
 function BetterStatusBar:SetExtraColor(er, eg, eb)
+	local has_color = type(er) == "number" and type(eg) == "number" and type(eb) == "number"
+	local accessible = has_color and is_color_accessible(er, eg, eb)
 	if DEBUG then
 		expect(er, 'typeof', 'number;nil')
 		if type(er) == "number" then
-			expect(er, '>=', 0)
-			expect(er, '<=', 1)
 			expect(eg, 'typeof', 'number')
-			expect(eg, '>=', 0)
-			expect(eg, '<=', 1)
 			expect(eb, 'typeof', 'number')
-			expect(eb, '>=', 0)
-			expect(eb, '<=', 1)
+			if accessible then
+				expect(er, '>=', 0)
+				expect(er, '<=', 1)
+				expect(eg, '>=', 0)
+				expect(eg, '<=', 1)
+				expect(eb, '>=', 0)
+				expect(eb, '<=', 1)
+			end
 		else
 			expect(eg, 'typeof', 'nil')
 			expect(eb, 'typeof', 'nil')
 		end
 	end
 
-	self.extraR, self.extraG, self.extraB = er or false, eg or false, eb or false
-	self.extra:SetVertexColor(get_extra_color(self))
+	if has_color then
+		if accessible then
+			self.extraR, self.extraG, self.extraB = er, eg, eb
+		else
+			self.extraR, self.extraG, self.extraB = false, false, false
+		end
+		self.extra:SetVertexColor(er, eg, eb)
+	else
+		self.extraR, self.extraG, self.extraB = false, false, false
+		self.extra:SetVertexColor(get_extra_color(self))
+	end
 end
 
 --- Get the extra color of the bar
@@ -1046,25 +1102,38 @@ end
 -- @usage bar:SetExtra2Color(0.8, 0.6, 0)
 -- @usage bar:SetExtra2Color()
 function BetterStatusBar:SetExtra2Color(er, eg, eb)
+	local has_color = type(er) == "number" and type(eg) == "number" and type(eb) == "number"
+	local accessible = has_color and is_color_accessible(er, eg, eb)
 	if DEBUG then
 		expect(er, 'typeof', 'number;nil')
 		if type(er) == "number" then
-			expect(er, '>=', 0)
-			expect(er, '<=', 1)
 			expect(eg, 'typeof', 'number')
-			expect(eg, '>=', 0)
-			expect(eg, '<=', 1)
 			expect(eb, 'typeof', 'number')
-			expect(eb, '>=', 0)
-			expect(eb, '<=', 1)
+			if accessible then
+				expect(er, '>=', 0)
+				expect(er, '<=', 1)
+				expect(eg, '>=', 0)
+				expect(eg, '<=', 1)
+				expect(eb, '>=', 0)
+				expect(eb, '<=', 1)
+			end
 		else
 			expect(eg, 'typeof', 'nil')
 			expect(eb, 'typeof', 'nil')
 		end
 	end
 
-	self.extra2R, self.extra2G, self.extra2B = er or false, eg or false, eb or false
-	self.extra2:SetVertexColor(get_extra2_color(self))
+	if has_color then
+		if accessible then
+			self.extra2R, self.extra2G, self.extra2B = er, eg, eb
+		else
+			self.extra2R, self.extra2G, self.extra2B = false, false, false
+		end
+		self.extra2:SetVertexColor(er, eg, eb)
+	else
+		self.extra2R, self.extra2G, self.extra2B = false, false, false
+		self.extra2:SetVertexColor(get_extra2_color(self))
+	end
 end
 
 --- Get the extra2 color of the bar
@@ -1262,7 +1331,6 @@ end)
 
 
 -- Stable wrapper: public values retain the full renderer; opaque values use native sinks.
-local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 local interpolation = _G.Enum and _G.Enum.StatusBarInterpolation
 local LiveStatusBar = {
     reverse = false,

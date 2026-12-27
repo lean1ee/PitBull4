@@ -210,12 +210,14 @@ local function call_color_function(self, frame, bar_db, value, extra, icon)
 			end
 		end
 	end
-	if (not r or not g or not b) and frame.force_show and self.GetExampleColor then
+	local missing_color = type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number"
+	if missing_color and frame.force_show and self.GetExampleColor then
 		if bar_provider then
 			r, g, b, a = self:GetExampleColor(frame, bar_db, value, extra, icon)
 		else
 			r, g, b, a = self:GetExampleColor(frame, value, extra, icon)
 		end
+		missing_color = type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number"
 	end
 	if a then
 		a = a * bar_db.alpha
@@ -227,7 +229,7 @@ local function call_color_function(self, frame, bar_db, value, extra, icon)
 	elseif a and a > 1 then
 		a = 1
 	end
-	if not r or not g or not b then
+	if missing_color then
 		return 0.7, 0.7, 0.7, a
 	end
 	return r, g, b, a, atlas
@@ -282,12 +284,14 @@ local function call_background_color_function(self, frame, bar_db, value, extra,
 		end
 		return custom_background[1], custom_background[2], custom_background[3], a
 	end
-	if (not r or not g or not b) and frame.force_show and self.GetExampleBackgroundColor then
+	local missing_color = type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number"
+	if missing_color and frame.force_show and self.GetExampleBackgroundColor then
 		if bar_provider then
 			r, g, b, a = self:GetExampleBackgroundColor(frame, bar_db, value, extra, icon)
 		else
 			r, g, b, a = self:GetExampleBackgroundColor(frame, value, extra, icon)
 		end
+		missing_color = type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number"
 	end
 	if a then
 		a = a * bar_db.background_alpha
@@ -299,7 +303,7 @@ local function call_background_color_function(self, frame, bar_db, value, extra,
 	elseif a and a > 1 then
 		a = 1
 	end
-	if not r or not g or not b then
+	if missing_color then
 		return nil, nil, nil, a
 	end
 	return r, g, b, a

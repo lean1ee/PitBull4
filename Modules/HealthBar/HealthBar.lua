@@ -1,5 +1,6 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeNumber = PitBull4.Utils.SafeNumber
 
@@ -8,7 +9,10 @@ local LIVE_FALLBACK_VALUE = 1
 local STATE_FALLBACK_CURRENT = 1
 local STATE_FALLBACK_MAXIMUM = 1
 
+local C_CurveUtil = _G.C_CurveUtil
+local CreateColor = _G.CreateColor
 local CreateFrame = _G.CreateFrame
+local Enum = _G.Enum
 local UnitHealth = _G.UnitHealth
 local UnitHealthMax = _G.UnitHealthMax
 local UnitHealthPercent = _G.UnitHealthPercent
@@ -48,6 +52,71 @@ local timerFrame = CreateFrame("Frame")
 timerFrame:Hide()
 
 local units_to_update = {}
+local health_color_curve
+
+local function invalidate_health_color_curve()
+    health_color_curve = nil
+end
+
+local function get_health_color_curve(self)
+    if health_color_curve then
+        return health_color_curve
+    end
+
+    if not (C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor) then
+        return nil
+    end
+
+    local colors = self.db.profile.global.colors
+    local min_health = colors.min_health
+    local half_health = colors.half_health
+    local max_health = colors.max_health
+    if not (min_health and half_health and max_health) then
+        return nil
+    end
+
+    local curve = C_CurveUtil.CreateColorCurve()
+    if Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear then
+        curve:SetType(Enum.LuaCurveType.Linear)
+    end
+    curve:AddPoint(0, CreateColor(min_health[1], min_health[2], min_health[3], 1))
+    curve:AddPoint(0.5, CreateColor(half_health[1], half_health[2], half_health[3], 1))
+    curve:AddPoint(1, CreateColor(max_health[1], max_health[2], max_health[3], 1))
+
+    health_color_curve = curve
+    return curve
+end
+
+local function read_health_curve_color(unit, curve)
+    local color = UnitHealthPercent(unit, true, curve)
+    if type(color) == "table" and type(color.GetRGB) == "function" then
+        return color:GetRGB()
+    end
+
+    return nil
+end
+
+local function evaluate_health_color_curve(self, unit)
+    if not unit or type(UnitHealthPercent) ~= "function" then
+        return nil
+    end
+
+    local curve = get_health_color_curve(self)
+    if not curve then
+        return nil
+    end
+
+    if securecallfunction then
+        return securecallfunction(read_health_curve_color, unit, curve)
+    end
+
+    local ok, r, g, b = pcall(read_health_curve_color, unit, curve)
+    if ok then
+        return r, g, b
+    end
+
+    return nil
+end
 
 local function call_unit_boolean(unit, func, default)
     if not unit or type(func) ~= "function" then
@@ -160,6 +229,7 @@ local function queue_unit_update(unit)
 end
 
 function PitBull4_HealthBar:OnEnable()
+    invalidate_health_color_curve()
     self:RegisterEvent("UNIT_HEALTH")
     if not PitBull4.wow_retail then
         PitBull4.Compat.RegisterOptionalEvent(self, "UNIT_HEALTH_FREQUENT", "UNIT_HEALTH")
@@ -173,6 +243,10 @@ function PitBull4_HealthBar:OnEnable()
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "PLAYER_STATE_CHANGED")
 
     self:UpdateAll()
+end
+
+function PitBull4_HealthBar:OnProfileChanged()
+    invalidate_health_color_curve()
 end
 
 function PitBull4_HealthBar:OnDisable()
@@ -291,12 +365,20 @@ function PitBull4_HealthBar:GetColor(frame, value)
         return color[1], color[2], color[3], nil, true
     end
 
-    if PitBull4.HasRestrictedUnitData and PitBull4:HasRestrictedUnitData() then
+    if (PitBull4.HasRestrictedUnitData and PitBull4:HasRestrictedUnitData()) or not IsValueAccessible(value) then
+        local r, g, b = evaluate_health_color_curve(self, unit)
+        if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+            return r, g, b
+        end
         return self:GetExampleColor(frame, value)
     end
 
     local normalized = clamp_zero_to_one(value)
     if normalized == nil then
+        local r, g, b = evaluate_health_color_curve(self, unit)
+        if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+            return r, g, b
+        end
         return self:GetExampleColor(frame)
     end
 
@@ -346,8 +428,12 @@ PitBull4_HealthBar:SetColorOptionsFunction(function(self)
     end
 
     local function set(info, r, g, b)
-        local color = self.db.profile.global.colors[info[#info]]
+        local key = info[#info]
+        local color = self.db.profile.global.colors[key]
         color[1], color[2], color[3] = r, g, b
+        if key == "min_health" or key == "half_health" or key == "max_health" then
+            invalidate_health_color_curve()
+        end
     end
 
     return "dead", {
@@ -404,5 +490,7 @@ PitBull4_HealthBar:SetColorOptionsFunction(function(self)
 
         color = self.db.profile.global.colors.min_health
         color[1], color[2], color[3] = 1, 0, 0
+
+        invalidate_health_color_curve()
     end
 end)

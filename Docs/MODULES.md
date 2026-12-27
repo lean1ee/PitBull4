@@ -15,9 +15,9 @@ Reference catalog of all 53 directories in `PitBull4/Modules/` and their registr
   - `text_provider` / `custom_text`
   - `custom`
 - **Summary of `modules_Camelot.xml` Status (53 directories in `Modules/`)**:
-  - **35 active** `<Include>` entries (`Aura` uses `load_Classic.xml` instead of `load.xml`).
+  - **37 active** `<Include>` entries (`Aura` uses `load_Classic.xml` instead of `load.xml`).
   - **11 unique commented-out** `<Include>` entries (plus 1 duplicate commented-out `Modules\CastBar\load.xml` line).
-  - **4 excluded via text comments** (no `<Include>` tag): `CastBarLatency` (requires separate restricted-duration validation), `EnergySpark_Classic`, `HappinessIcon_Classic`, `ManaSpark_Classic` (pending Camelot gameplay validation). Also `DogTagTexts` is noted as distributed separately when `LibDogTag` is present (no directory in `Modules/`).
+  - **2 excluded via text comments** (no `<Include>` tag): `CastBarLatency` (requires separate restricted-duration validation), `HappinessIcon_Classic` (pending Camelot gameplay validation). Also `DogTagTexts` is noted as distributed separately when `LibDogTag` is present (no directory in `Modules/`).
   - **3 directories omitted** from `modules_Camelot.xml`: `CastBar_Classic`, `Runes`, `SoulShards`.
 
 ---
@@ -101,8 +101,8 @@ Reference catalog of all 53 directories in `PitBull4/Modules/` and their registr
 | `Sounds` | `Modules/Sounds/` | `custom` | **Active** (`load.xml`) | `load.xml`, `Sounds.lua` | Core `PitBull4` |
 | `VisualHeal` | `Modules/VisualHeal/` | `custom` | **Active** (`load.xml`) | `load.xml`, `VisualHeal.lua` | `PitBull4.Compat` (`IsValueAccessible`), `PitBull4.Utils` (`SafeNumber`, `FrameHasUnit`) |
 | `CastBarLatency` | `Modules/CastBarLatency/` | `custom` | **Excluded** (text comment: requires separate restricted-duration validation) | `load.xml`, `CastBarLatency.lua` | `CastBar`, `PitBull4.Compat` (`Spell`, `IsValueAccessible`), `PitBull4.Utils` (`SafeNumber`) |
-| `EnergySpark` (Classic) | `Modules/EnergySpark_Classic/` | `custom` | **Excluded** (comment: pending Camelot gameplay validation) | `load.xml`, `EnergySpark.lua` | Classic energy tick API |
-| `ManaSpark` (Classic) | `Modules/ManaSpark_Classic/` | `custom` | **Excluded** (comment: pending Camelot gameplay validation) | `load.xml`, `ManaSpark.lua` | Classic FSR mana tick API |
+| `EnergySpark` (Classic) | `Modules/EnergySpark_Classic/` | `custom` | **Active** (`load.xml`) | `load.xml`, `EnergySpark.lua` | `C_DurationUtil`, `StatusBar:SetTimerDuration`, `PitBull4.Utils` (`SafeNumber`, `SafeEqual`) |
+| `ManaSpark` (Classic) | `Modules/ManaSpark_Classic/` | `custom` | **Active** (`load.xml`) | `load.xml`, `ManaSpark.lua` | `C_DurationUtil`, `StatusBar:SetTimerDuration`, `C_Spell.GetSpellPowerCost`, `PitBull4.Compat` (`IsValueAccessible`, `IsTableAccessible`), `PitBull4.Utils` (`SafeNumber`, `SafeEqual`) |
 
 ---
 
@@ -112,26 +112,36 @@ Reference catalog of all 53 directories in `PitBull4/Modules/` and their registr
    - **OnUpdate optimization**: `tframe:SetScript("OnUpdate", self.button_scripts.OnUpdate)` is attached only while an active totem has `duration > 0` and is cleared (`SetScript("OnUpdate", nil)`) immediately in `DeactivateTotem`, when `timeleft <= 0` in `OnUpdate`, when `not self.owner`, or on frame cleanup; timer text/pulse updates are throttled via `last_update = 0.75` when not pulsing.
    - **Secret-safe totem wrappers**: `GetSafeTotemInfo`, `SafeTextureValue`, `SetNormalTextureSafe`, and `IsEmptySafeString` wrap `GetTotemInfo` / `GetTotemTimeLeft` in `pcall` and sanitize values with `SafeBoolean`, `SafeString`, `SafeNumber`, and `SafeEqual`.
 
-2. **`Aura` (`Modules/Aura/`)**:
+2. **`Aura` & `Aura/Highlight` (`Modules/Aura/`)**:
    - **Loaded via `load_Classic.xml`**: Includes `AuraContainer.lua` and excludes `Libs\LibPlayerSpells-1.0\lib.xml` (used by `load.xml`).
    - **Native `Blizzard_AuraContainer` backend (`AuraContainer.lua`)**: On WoW Forever (`16001`), where `Wow.exe` enforces `DenyTaintedAccessWhenAurasAreSecret` on `C_UnitAuras.*` in combat, live frames use `CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")` with add-only `"my"`/`"other"` groups, deferred post-combat restyling, dynamic unit `UpdateAllAuras()` refreshes, and `AddItemEnchantment` for weapon enchants; `frame.force_show` (Config Mode) hides containers and runs the legacy sample-aura path.
+   - **Native dispel highlight (`Highlight.lua`)**: Uses an always-on native `Blizzard_AuraContainer` with per-dispel-type slots and a click-through overlay so dispel highlights work in combat without reading secret aura fields.
    - **Secret-aura fallback & guards (`Aura.lua`, `Update.lua`, `Filter.lua`, `FilterTypes.lua`, `Controls.lua`, `Highlight.lua`)**: `NormalizeAuraEntry` preserves raw `icon`/`raw_auraInstanceID` and per-field secret flags; `Update.lua` avoids sorting by `aura.name`, scrubs `unit`, and supports native duration/count/dispel sinks.
 
-3. **`HealthBar` & `PowerBar` (`Modules/HealthBar/HealthBar.lua`, `Modules/PowerBar/PowerBar.lua`)**:
-   - **Restricted data & secret-number avoidance**: Both check `PitBull4:HasRestrictedUnitData()` in `GetValue` and resolve non-live states (disconnected/dead/ghost in `HealthBar`) with plain fallback values (`1`/`1`) before touching live numeric unit data.
-   - **Native percent curve path**: Both implement `GetNativeValue(frame, deficit)` using `UnitHealthPercent(unit, false, curve)` / `UnitPowerPercent(unit, nil, false, curve)` with `PitBull4.Compat.GetReverseCurve()` so native `StatusBar` instances can render without secret-number arithmetic.
+3. **`HealthBar`, `PowerBar`, `BetterStatusBar` & `BarModules` (`Modules/HealthBar/HealthBar.lua`, `Modules/PowerBar/PowerBar.lua`, `Controls/BetterStatusBar.lua`, `ModuleHandling/BarModules.lua`)**:
+   - **Restricted data & secret-number avoidance**: Both bars check `PitBull4:HasRestrictedUnitData()` in `GetValue` and resolve non-live states (disconnected/dead/ghost in `HealthBar`) with plain fallback values (`1`/`1`) before touching live numeric unit data.
+   - **Native percent & gradient color curves**: Both implement `GetNativeValue(frame, deficit)` using `UnitHealthPercent(unit, false, curve)` / `UnitPowerPercent(unit, nil, false, curve)` with `PitBull4.Compat.GetReverseCurve()`. `HealthBar` also drives health gradient colors natively via `C_CurveUtil.CreateColorCurve()` + `UnitHealthPercent(unit, true, curve)` with secret RGB passthrough in `BetterStatusBar` / `BarModules`.
    - **Safe reads**: `HealthBar` uses `securecallfunction` / `pcall` + `SafeBoolean` / `SafeNumber`; `PowerBar` guards `UnitPowerType`, `UnitPowerMax`, and `UnitPower` with `IsValueAccessible`, `SafeNumber`, and `pcall`.
 
-4. **`CombatFader` (`Modules/CombatFader/CombatFader.lua`)**:
-   - Returns `"in_combat"` (full visibility) in config mode, before `PitBull4.world_ready`, when `PitBull4:HasRestrictedUnitData()` is true, or when `pcall(read_player_health)` returns inaccessible values (`IsValueAccessible`), and reads combat/target/power state via `SafeBoolean`, `SafeNumber`, and `SafeString`.
+4. **`CastBar` (`Modules/CastBar/CastBar.lua`)**:
+   - **Native 12.1 duration & secret-cast overlay**: Uses `C_Secrets.ShouldUnitSpellCastingBeSecret(unit)` (`unit_casting_is_secret`), `UnitCastingDuration`/`UnitChannelDuration` fed into `StatusBar:SetTimerDuration`, `EvaluateColorValueFromBoolean` for uninterruptible tinting, `SetAlphaFromBoolean` for the uninterruptible shield, and a target/focus kick-readiness marker driven by native duration objects.
 
-5. **`Highlight` (`Modules/Highlight/Highlight.lua`)**:
-   - Wraps `UnitIsUnit(frame.unit, "target")` in `pcall` and evaluates the result with `SafeBoolean(same_unit, false)` in `ShouldShow`.
+5. **`VisualHeal` (`Modules/VisualHeal/VisualHeal.lua`)**:
+   - **Native 12.1 heal/absorb prediction**: Uses `CreateUnitHealPredictionCalculator` + `UnitGetDetailedHealPrediction` feeding chained native `StatusBar`s for incoming heals, damage absorbs, and heal absorbs, with `SetAlphaFromBoolean` driving the over-absorb glow.
 
-6. **Other Secret-Value / Forever Adaptations**:
-   - **`CastBar`**: Uses `C_Secrets.ShouldUnitSpellCastingBeSecret(unit)` (`unit_casting_is_secret`) and `Safe*` helpers.
+6. **`RangeFader` / `FaderModule` & `CombatFader` (`Modules/RangeFader/RangeFader.lua`, `ModuleHandling/FaderModule.lua`, `Modules/CombatFader/CombatFader.lua`)**:
+   - **`RangeFader` / `FaderModule`**: Implements `GetSecretOpacity` + `SetAlphaFromBoolean` so secret `UnitInRange` booleans drive frame opacity natively without Lua branching.
+   - **`CombatFader`**: Returns `"in_combat"` (full visibility) in config mode, before `PitBull4.world_ready`, when `PitBull4:HasRestrictedUnitData()` is true, or when `pcall(read_player_health)` returns inaccessible values (`IsValueAccessible`), and reads combat/target/power state via `SafeBoolean`, `SafeNumber`, and `SafeString`.
+
+7. **`ManaSpark` & `EnergySpark` (`Modules/ManaSpark_Classic/ManaSpark.lua`, `Modules/EnergySpark_Classic/EnergySpark.lua`)**:
+   - **Native 12.1 spark animation (zero `OnUpdate`)**: Both animate an overlay `StatusBar` via `C_DurationUtil.CreateDuration()` + `StatusBar:SetTimerDuration(dur, Immediate, ElapsedTime)` with an `AnimationGroup` `OnFinished` callback chaining 2s ticks (and `UNIT_SPELLCAST_SUCCEEDED` + `C_Spell.GetSpellPowerCost` for the 5-second rule in `ManaSpark`). All `UnitPower`/`UnitPowerMax`/`UnitPowerType` reads are guarded via `Compat.IsValueAccessible` / `Utils.SafeNumber` / `Utils.SafeEqual`.
+
+8. **`LuaTexts` (`Modules/LuaTexts/LuaTexts.lua`, `Modules/LuaTexts/ScriptEnv.lua`)**:
+   - **Secret-safe text & number formatting**: `Short`, `Shorter`, and `VeryShort` support secret numbers via `CreateAbbreviateConfig` + `AbbreviateNumbers`; adds `HPPercent`, `PowerPercent`, `MissingHP`, and `MissingPower` helpers; routes single secret return values directly to `FontString:SetText` and multi-arg returns through `SetFormattedText` passthrough; guards `UnitIsUnit`, `Name`, `Angle`, `Paren`, and `SeparateDigits` against secret operations.
+
+9. **`Highlight` & Other Secret-Value / Forever Adaptations**:
+   - **`Highlight` (`Modules/Highlight/Highlight.lua`)**: Wraps `UnitIsUnit(frame.unit, "target")` in `pcall` and evaluates the result with `SafeBoolean(same_unit, false)` in `ShouldShow`.
    - **`ComboPoints`**: Checks `C_Secrets.ShouldSpellAuraBeSecret` and `canaccesstable` when reading Overflowing Power aura stacks.
    - **`RoleIcon`, `LeaderIcon`, `RaidTargetIcon`**: Scrub secret return values with `_G.scrubsecretvalues` / `_G.issecretvalue`.
    - **`PvPIcon`**: Guards against secret unit identities via `PitBull4.Utils.IsUnitIdentitySecret(unit)`.
-   - **`LuaTexts`**: Handles protected-boolean `UnitIsUnit` results on Midnight and exposes `Safe*` / `BetterUnitClassification` / `GetBestUnitID` helpers in `ScriptEnv.lua`.
    - **`HideBlizzard`**: Comments note secret alpha handling (passing alpha directly to native display methods) and `ArenaEnemyFramesContainer` support for Retail/Forever battleground flag carriers.

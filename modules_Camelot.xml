@@ -20,7 +20,7 @@
 <Include file="Modules\CombatText\load.xml"/>
 <Include file="Modules\ComboPoints\load.xml"/>
 <!-- DogTagTexts is distributed separately when LibDogTag is present. -->
-<!-- EnergySpark_Classic is excluded pending Camelot gameplay validation. -->
+<Include file="Modules\EnergySpark_Classic\load.xml"/>
 <!-- <Include file="Modules\Essence\load.xml"/> -->
 <Include file="Modules\ExperienceBar\load.xml"/>
 <!-- HappinessIcon_Classic is excluded pending Camelot gameplay validation. -->
@@ -31,7 +31,7 @@
 <Include file="Modules\HostilityFader\load.xml"/>
 <Include file="Modules\LeaderIcon\load.xml"/>
 <Include file="Modules\LuaTexts\load.xml"/>
-<!-- ManaSpark_Classic is excluded pending Camelot gameplay validation. -->
+<Include file="Modules\ManaSpark_Classic\load.xml"/>
 <Include file="Modules\PhaseFader\load.xml"/>
 <Include file="Modules\PhaseIcon\load.xml"/>
 <Include file="Modules\Portrait\load.xml"/>

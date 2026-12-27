@@ -279,9 +279,18 @@ function PitBull4_Aura:OnEnable()
 	timerFrame:Show()
 
 	-- Rescan spells that can change what we can dispel and purge.
-	self:RegisterEvent("PLAYER_TALENT_UPDATE")
-	self:RegisterEvent("SPELLS_CHANGED", "PLAYER_TALENT_UPDATE")
-	self:PLAYER_TALENT_UPDATE()
+	self:RegisterEvent("PLAYER_TALENT_UPDATE", "OnSpellsChanged")
+	self:RegisterEvent("SPELLS_CHANGED", "OnSpellsChanged")
+	self:OnSpellsChanged()
+end
+
+function PitBull4_Aura:OnSpellsChanged()
+	if self.PLAYER_TALENT_UPDATE then
+		self:PLAYER_TALENT_UPDATE()
+	end
+	if self.OnHighlightSpellsChanged then
+		self:OnHighlightSpellsChanged()
+	end
 end
 
 function PitBull4_Aura:OnRestrictionLift()

@@ -6,7 +6,7 @@ local L = PitBull4.L
 local wow_retail = PitBull4.wow_retail
 local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 local ExpansionAtMost = PitBull4.Compat.ExpansionAtMost
-local IsValueAccessible = PitBull4.Utils.IsValueAccessible
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local GetSpellName = C_Spell.GetSpellName
 local IsSpellInRange = C_Spell.IsSpellInRange
@@ -24,6 +24,13 @@ PitBull4_RangeFader:SetDefaults({
 
 function PitBull4_RangeFader:OnEnable()
 	self:ScheduleRepeatingTimer("UpdateNonWacky", 0.7)
+	PitBull4.Compat.RegisterOptionalEvent(self, "UNIT_IN_RANGE_UPDATE")
+end
+
+function PitBull4_RangeFader:UNIT_IN_RANGE_UPDATE(event, unit)
+	if IsValueAccessible(unit) and unit then
+		self:UpdateForUnitID(unit)
+	end
 end
 
 function PitBull4_RangeFader:UpdateNonWacky()
@@ -199,13 +206,47 @@ end
 
 local function check_unit_in_range(unit, fallback_when_unchecked)
 	local in_range, checked = UnitInRange(unit)
-	if not IsValueAccessible(in_range) or (checked ~= nil and not IsValueAccessible(checked)) then
-		return true
-	end
-	if checked == false then
+	if IsValueAccessible(checked) and checked == false then
 		return fallback_when_unchecked
 	end
+	if not IsValueAccessible(in_range) then
+		return true
+	end
 	return SafeBoolean(in_range, true)
+end
+
+function PitBull4_RangeFader:GetSecretOpacity(frame)
+	local unit = frame.unit
+	if not unit then
+		return nil
+	end
+	if SafeBoolean(UnitIsUnit(unit, "player"), false) then
+		return nil
+	end
+
+	local db = self:GetLayoutDB(frame)
+	local check_method = db.check_method
+	if check_method == "helpful" then
+		local in_range, checked = UnitInRange(unit)
+		if IsValueAccessible(checked) and checked == false then
+			return nil
+		end
+		if not IsValueAccessible(in_range) then
+			return in_range, db.out_of_range_opacity
+		end
+	elseif check_method ~= "custom_spell" and check_method ~= "visible" then -- class
+		if SafeBoolean(UnitCanAttack("player", unit), false) then
+			return nil
+		end
+		local in_range, checked = UnitInRange(unit)
+		if IsValueAccessible(checked) and checked == false then
+			return nil
+		end
+		if not IsValueAccessible(in_range) then
+			return in_range, db.out_of_range_opacity
+		end
+	end
+	return nil
 end
 
 function PitBull4_RangeFader:GetOpacity(frame)

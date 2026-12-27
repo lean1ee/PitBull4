@@ -1,12 +1,24 @@
 -- ScriptEnv.lua: Utility functions for use in Lua scripts for LuaTexts.
 
 local PitBull4 = _G.PitBull4
-local C_Spell = PitBull4.Compat.Spell
-local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
-local Reputation = PitBull4.Compat.Reputation
+local Compat = PitBull4.Compat
+local C_Spell = Compat.Spell
+local ExpansionAtLeast = Compat.ExpansionAtLeast
+local IsValueAccessible = Compat.IsValueAccessible
+local Reputation = Compat.Reputation
 local GetWatchedFactionInfo = Reputation.GetWatchedFactionInfo
 local L = PitBull4.L
 local PitBull4_LuaTexts = PitBull4:GetModule("LuaTexts")
+
+local AbbreviateNumbers = _G.AbbreviateNumbers
+local CreateAbbreviateConfig = _G.CreateAbbreviateConfig
+local BreakUpLargeNumbers = _G.BreakUpLargeNumbers
+local UnitHealthPercent = _G.UnitHealthPercent
+local UnitPowerPercent = _G.UnitPowerPercent
+local UnitHealthMissing = _G.UnitHealthMissing
+local UnitPowerMissing = _G.UnitPowerMissing
+local CurveConstants = _G.CurveConstants
+local string_format = string.format
 
 -- The ScriptEnv table serves as the environment that the scripts run
 -- under LuaTexts run under.  The functions included in it are accessible
@@ -119,7 +131,7 @@ local function Name(unit, show_server)
 	else
 		if unit:match("%d*pet%d*$") then
 			local vehicle = unit:gsub("pet", "vehicle")
-			if UnitIsUnit(unit, vehicle) then
+			if SafeBoolean(UnitIsUnit(unit, vehicle), false) then
 				return VehicleName(vehicle)
 			end
 		elseif unit:match("%d*vehicle%d*$") then
@@ -127,10 +139,12 @@ local function Name(unit, show_server)
 		end
 	end
 	local name, server = UnitName(unit)
-	if UnitInPartyIsAI(unit) and (C_LFGInfo.IsInLFGFollowerDungeon() or C_PartyInfo.IsPartyWalkIn()) then
-		name = LFG_FOLLOWER_NAME_PREFIX:format(name)
-	elseif show_server and server and server ~= "" then
-		name = FULL_PLAYER_NAME:format(name, server)
+	if IsValueAccessible(name) then
+		if UnitInPartyIsAI and SafeBoolean(UnitInPartyIsAI(unit), false) and (C_LFGInfo.IsInLFGFollowerDungeon() or C_PartyInfo.IsPartyWalkIn()) then
+			name = LFG_FOLLOWER_NAME_PREFIX:format(name)
+		elseif show_server and server and IsValueAccessible(server) and server ~= "" then
+			name = FULL_PLAYER_NAME:format(name, server)
+		end
 	end
 	return name
 end
@@ -263,6 +277,15 @@ ScriptEnv.FormatDuration = FormatDuration
 -- Depends upon the local t = {} above FormatDuration
 local LARGE_NUMBER_SEPERATOR, DECIMAL_SEPERATOR = LARGE_NUMBER_SEPERATOR, DECIMAL_SEPERATOR
 local function SeparateDigits(number, thousands, decimal)
+	if not IsValueAccessible(number) then
+		if BreakUpLargeNumbers then
+			local ok, formatted = pcall(BreakUpLargeNumbers, number)
+			if ok and formatted ~= nil then
+				return formatted
+			end
+		end
+		return number
+	end
 	local symbol
 	if type(number) == "string" then
 		local value
@@ -302,7 +325,7 @@ end
 ScriptEnv.SeparateDigits = SeparateDigits
 
 local function Angle(value)
-	if not value or value == "" then
+	if not value or (IsValueAccessible(value) and value == "") then
 		return "", "", ""
 	end
 	return "<", value, ">"
@@ -310,7 +333,7 @@ end
 ScriptEnv.Angle = Angle
 
 local function Paren(value)
-	if not value or value == "" then
+	if not value or (IsValueAccessible(value) and value == "") then
 		return "", "", ""
 	end
 	return "(", value, ")"
@@ -696,10 +719,14 @@ end
 ScriptEnv.Status = Status
 
 local function HP(unit, no_fast)
-	local hp = SafeNumber(UnitHealth(unit), 0)
+	local hp = UnitHealth(unit)
 	if not no_fast then
 		hp_cache[ScriptEnv.font_string] = true
 	end
+	if not IsValueAccessible(hp) then
+		return hp
+	end
+	hp = SafeNumber(hp, 0)
 	if hp == 1 and SafeBoolean(UnitIsGhost(unit), false) then
 		return 0
 	end
@@ -712,11 +739,19 @@ ScriptEnv.HP = HP
 -- it feels weird to have HP (which we need
 -- to avoid the hp = 1 while dead crap), but
 -- not have MaxHP
-local MaxHP = function(unit) return SafeNumber(UnitHealthMax(unit), 0) end
+local function MaxHP(unit)
+	local max_hp = UnitHealthMax(unit)
+	if not IsValueAccessible(max_hp) then
+		return max_hp
+	end
+	return SafeNumber(max_hp, 0)
+end
 ScriptEnv.MaxHP = MaxHP
 
 local function Power(unit, power_type)
-	local power = SafeNumber(UnitPower(unit, power_type), 0)
+	local power = UnitPower(unit, power_type)
+	local accessible = IsValueAccessible(power)
+	local safe_power = accessible and SafeNumber(power, 0) or nil
 
 	-- Detect mana texts for player and pet units, cache the power
 	-- and mark the font_strings for faster updating.  Allows
@@ -724,21 +759,74 @@ local function Power(unit, power_type)
 	local guid = SafeGUID(UnitGUID(unit))
 	if power_type == nil or SafeNumber(UnitPowerType(unit), 0) == power_type then
 		if SafeEqual(guid, ScriptEnv.player_guid) then
-			ScriptEnv.player_power = power
-		  power_cache[ScriptEnv.font_string] = true
+			if safe_power ~= nil then
+				ScriptEnv.player_power = safe_power
+			end
+			power_cache[ScriptEnv.font_string] = true
 		elseif SafeEqual(guid, SafeGUID(UnitGUID("pet"))) then
-			ScriptEnv.pet_power = power
+			if safe_power ~= nil then
+				ScriptEnv.pet_power = safe_power
+			end
 			power_cache[ScriptEnv.font_string] = true
 		end
 	end
 
-	return power
+	if not accessible then
+		return power
+	end
+	return safe_power
 end
 ScriptEnv.Power = Power
 
 -- More symmetry
-local MaxPower = function(unit, power_type) return SafeNumber(UnitPowerMax(unit, power_type), 0) end
+local function MaxPower(unit, power_type)
+	local max_power = UnitPowerMax(unit, power_type)
+	if not IsValueAccessible(max_power) then
+		return max_power
+	end
+	return SafeNumber(max_power, 0)
+end
 ScriptEnv.MaxPower = MaxPower
+
+local function MissingHP(unit)
+	if UnitHealthMissing then
+		local missing = UnitHealthMissing(unit)
+		if missing == nil then
+			return 0
+		end
+		if not IsValueAccessible(missing) then
+			return missing
+		end
+		return SafeNumber(missing, 0)
+	end
+	local cur = HP(unit)
+	local max = MaxHP(unit)
+	if not IsValueAccessible(cur) or not IsValueAccessible(max) then
+		return 0
+	end
+	return max - cur
+end
+ScriptEnv.MissingHP = MissingHP
+
+local function MissingPower(unit, power_type)
+	if UnitPowerMissing then
+		local missing = UnitPowerMissing(unit, power_type)
+		if missing == nil then
+			return 0
+		end
+		if not IsValueAccessible(missing) then
+			return missing
+		end
+		return SafeNumber(missing, 0)
+	end
+	local cur = Power(unit, power_type)
+	local max = MaxPower(unit, power_type)
+	if not IsValueAccessible(cur) or not IsValueAccessible(max) then
+		return 0
+	end
+	return max - cur
+end
+ScriptEnv.MissingPower = MissingPower
 
 local function Round(number, digits)
 	local mantissa = 10^(digits or 0)
@@ -751,13 +839,68 @@ local function Round(number, digits)
 end
 ScriptEnv.Round = Round
 
+local function build_abbreviate_config(rows)
+	if CreateAbbreviateConfig then
+		return { config = CreateAbbreviateConfig(rows) }
+	end
+	return { breakpointData = rows }
+end
+
+local function abbreviate_secret(value, cfg, format)
+	local result = value
+	if AbbreviateNumbers then
+		local ok, formatted = pcall(AbbreviateNumbers, value, cfg)
+		if ok and formatted ~= nil then
+			result = formatted
+		end
+	end
+	if format then
+		return result
+	end
+	return "%s", result
+end
+
 local Short, Shorter, VeryShort
 local locale = GetLocale()
 if locale == "zhCN" or locale == "zhTW" or locale == "koKR" then
 	local FIRST_NUMBER_CAP_NO_SPACE = FIRST_NUMBER_CAP_NO_SPACE
 	local SECOND_NUMBER_CAP_NO_SPACE = SECOND_NUMBER_CAP_NO_SPACE
+	local first_cap = FIRST_NUMBER_CAP_NO_SPACE or (locale == "koKR" and "만" or (locale == "zhTW" and "萬" or "万"))
+	local second_cap = SECOND_NUMBER_CAP_NO_SPACE or (locale == "koKR" and "억" or (locale == "zhTW" and "億" or "亿"))
+	local short_cfg, very_short_cfg
+
+	local function get_short_cfg()
+		if not short_cfg then
+			short_cfg = build_abbreviate_config({
+				{ breakpoint = 100000000000, abbreviation = second_cap, significandDivisor = 100000000, fractionDivisor = 1,   abbreviationIsGlobal = false },
+				{ breakpoint = 10000000000,  abbreviation = second_cap, significandDivisor = 10000000,  fractionDivisor = 10,  abbreviationIsGlobal = false },
+				{ breakpoint = 100000000,    abbreviation = second_cap, significandDivisor = 1000000,   fractionDivisor = 100, abbreviationIsGlobal = false },
+				{ breakpoint = 10000000,     abbreviation = first_cap,  significandDivisor = 10000,     fractionDivisor = 1,   abbreviationIsGlobal = false },
+				{ breakpoint = 1000000,      abbreviation = first_cap,  significandDivisor = 1000,      fractionDivisor = 10,  abbreviationIsGlobal = false },
+				{ breakpoint = 10000,        abbreviation = first_cap,  significandDivisor = 100,       fractionDivisor = 100, abbreviationIsGlobal = false },
+				{ breakpoint = 1,            abbreviation = "",         significandDivisor = 1,         fractionDivisor = 1,   abbreviationIsGlobal = false },
+				{ breakpoint = 1e-9,         abbreviation = "",         significandDivisor = 0.1,       fractionDivisor = 10,  abbreviationIsGlobal = false },
+			})
+		end
+		return short_cfg
+	end
+
+	local function get_very_short_cfg()
+		if not very_short_cfg then
+			very_short_cfg = build_abbreviate_config({
+				{ breakpoint = 100000000, abbreviation = second_cap, significandDivisor = 100000000, fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 10000,     abbreviation = first_cap,  significandDivisor = 10000,     fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1,         abbreviation = "",         significandDivisor = 1,         fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1e-9,      abbreviation = "",         significandDivisor = 0.1,       fractionDivisor = 10, abbreviationIsGlobal = false },
+			})
+		end
+		return very_short_cfg
+	end
 
 	function Short(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_short_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = math.abs(value)
 			local fmt
@@ -802,6 +945,9 @@ if locale == "zhCN" or locale == "zhTW" or locale == "koKR" then
 	end
 
 	function Shorter(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_short_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = math.abs(value)
 			if v < 10000 and v >= 1000 then
@@ -828,6 +974,9 @@ if locale == "zhCN" or locale == "zhTW" or locale == "koKR" then
 	end
 
 	function VeryShort(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_very_short_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = abs(value)
 			local fmt
@@ -864,8 +1013,63 @@ else
 	if locale == "frFR" or locale == "esMX" or locale == "esES" then
 		BILLION_NUMBER = 10^12
 	end
+	local short_cfg, shorter_cfg, very_short_cfg
+
+	local function get_short_cfg()
+		if not short_cfg then
+			local rows = {
+				{ breakpoint = BILLION_NUMBER, abbreviation = "b", significandDivisor = BILLION_NUMBER / 10, fractionDivisor = 10, abbreviationIsGlobal = false },
+			}
+			if BILLION_NUMBER > 1000000000 then
+				rows[#rows + 1] = { breakpoint = 1000000000, abbreviation = "m", significandDivisor = 1000000, fractionDivisor = 1, abbreviationIsGlobal = false }
+			end
+			rows[#rows + 1] = { breakpoint = 10000000, abbreviation = "m", significandDivisor = 100000, fractionDivisor = 10,  abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1000000,  abbreviation = "m", significandDivisor = 10000,  fractionDivisor = 100, abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 100000,   abbreviation = "k", significandDivisor = 1000,   fractionDivisor = 1,   abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 10000,    abbreviation = "k", significandDivisor = 100,    fractionDivisor = 10,  abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1,        abbreviation = "",  significandDivisor = 1,      fractionDivisor = 1,   abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1e-9,     abbreviation = "",  significandDivisor = 0.1,    fractionDivisor = 10,  abbreviationIsGlobal = false }
+			short_cfg = build_abbreviate_config(rows)
+		end
+		return short_cfg
+	end
+
+	local function get_shorter_cfg()
+		if not shorter_cfg then
+			local rows = {
+				{ breakpoint = BILLION_NUMBER, abbreviation = "b", significandDivisor = BILLION_NUMBER / 10, fractionDivisor = 10, abbreviationIsGlobal = false },
+			}
+			if BILLION_NUMBER > 1000000000 then
+				rows[#rows + 1] = { breakpoint = 1000000000, abbreviation = "m", significandDivisor = 1000000, fractionDivisor = 1, abbreviationIsGlobal = false }
+			end
+			rows[#rows + 1] = { breakpoint = 10000000, abbreviation = "m", significandDivisor = 100000, fractionDivisor = 10,  abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1000000,  abbreviation = "m", significandDivisor = 10000,  fractionDivisor = 100, abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 100000,   abbreviation = "k", significandDivisor = 1000,   fractionDivisor = 1,   abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1000,     abbreviation = "k", significandDivisor = 100,    fractionDivisor = 10,  abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1,        abbreviation = "",  significandDivisor = 1,      fractionDivisor = 1,   abbreviationIsGlobal = false }
+			rows[#rows + 1] = { breakpoint = 1e-9,     abbreviation = "",  significandDivisor = 0.1,    fractionDivisor = 10,  abbreviationIsGlobal = false }
+			shorter_cfg = build_abbreviate_config(rows)
+		end
+		return shorter_cfg
+	end
+
+	local function get_very_short_cfg()
+		if not very_short_cfg then
+			very_short_cfg = build_abbreviate_config({
+				{ breakpoint = BILLION_NUMBER, abbreviation = "b", significandDivisor = BILLION_NUMBER, fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1000000,        abbreviation = "m", significandDivisor = 1000000,        fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1000,           abbreviation = "k", significandDivisor = 1000,           fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1,              abbreviation = "",  significandDivisor = 1,              fractionDivisor = 1,  abbreviationIsGlobal = false },
+				{ breakpoint = 1e-9,           abbreviation = "",  significandDivisor = 0.1,            fractionDivisor = 10, abbreviationIsGlobal = false },
+			})
+		end
+		return very_short_cfg
+	end
 
 	function Short(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_short_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = abs(value)
 			local fmt
@@ -910,6 +1114,9 @@ else
 	end
 
 	function Shorter(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_shorter_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = math.abs(value)
 			if v < 10000 and v >= 1000 then
@@ -936,6 +1143,9 @@ else
 	end
 
 	function VeryShort(value, format)
+		if not IsValueAccessible(value) then
+			return abbreviate_secret(value, get_very_short_cfg(), format)
+		end
 		if type(value) == "number" then
 			local v = abs(value)
 			local fmt
@@ -996,12 +1206,53 @@ end
 ScriptEnv.ComboSymbols = ComboSymbols
 
 local function Percent(x, y)
+	if not IsValueAccessible(x) or not IsValueAccessible(y) then
+		return 0
+	end
 	if x and y and y ~= 0 then
 		return Round(x / y * 100, 1)
 	end
 	return 0
 end
 ScriptEnv.Percent = Percent
+
+local function HPPercent(unit)
+	if ScriptEnv.font_string then
+		hp_cache[ScriptEnv.font_string] = true
+	end
+	if SafeBoolean(UnitIsDead(unit), false) then
+		return 0
+	end
+	local scale = CurveConstants and CurveConstants.ScaleTo100
+	if UnitHealthPercent and scale then
+		local pct = UnitHealthPercent(unit, true, scale)
+		if pct == nil then
+			return 0
+		end
+		if IsValueAccessible(pct) then
+			return Round(pct, 1)
+		end
+		return string_format("%.1f", pct)
+	end
+	return Percent(HP(unit), MaxHP(unit))
+end
+ScriptEnv.HPPercent = HPPercent
+
+local function PowerPercent(unit, power_type)
+	local scale = CurveConstants and CurveConstants.ScaleTo100
+	if UnitPowerPercent and scale then
+		local pct = UnitPowerPercent(unit, power_type, true, scale)
+		if pct == nil then
+			return 0
+		end
+		if IsValueAccessible(pct) then
+			return Round(pct, 1)
+		end
+		return string_format("%.1f", pct)
+	end
+	return Percent(Power(unit, power_type), MaxPower(unit, power_type))
+end
+ScriptEnv.PowerPercent = PowerPercent
 
 local function XP(unit)
 	if unit == "player" then

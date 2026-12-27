@@ -1099,6 +1099,9 @@ end
 function PitBull4_Aura:HideAuraContainers(frame)
 	hide_container(frame.aura_buff_container)
 	hide_container(frame.aura_debuff_container)
+	if self.HideHighlightContainer then
+		self:HideHighlightContainer(frame)
+	end
 end
 
 PitBull4_Aura.ClearAuraContainers = PitBull4_Aura.HideAuraContainers
@@ -1109,6 +1112,9 @@ function PitBull4_Aura:MarkAllContainersDirtyStyle()
 		if cd then
 			cd.force_restyle = true
 		end
+	end
+	if self.MarkAllHighlightContainersDirtyStyle then
+		self:MarkAllHighlightContainersDirtyStyle()
 	end
 end
 
@@ -1135,17 +1141,20 @@ function PitBull4_Aura:UpdateAuraContainers(frame)
 		hide_container(frame.aura_debuff_container)
 	end
 
-	-- Keep Highlight working out-of-combat when db.highlight is enabled;
-	-- skip safely when auras are secret in combat.
 	if db.highlight then
-		if not are_auras_secret() then
-			self:HighlightFilterStart()
-			self:HighlightFilterIterator(frame, db, true)
-			self:HighlightFilterIterator(frame, db, false)
-			self:SetHighlight(frame, db)
+		if frame.aura_highlight then
+			frame.aura_highlight = frame.aura_highlight:Delete()
 		end
-	elseif frame.aura_highlight then
-		frame.aura_highlight = frame.aura_highlight:Delete()
+		if self.UpdateHighlightContainer then
+			self:UpdateHighlightContainer(frame, db)
+		end
+	else
+		if self.HideHighlightContainer then
+			self:HideHighlightContainer(frame)
+		end
+		if frame.aura_highlight then
+			frame.aura_highlight = frame.aura_highlight:Delete()
+		end
 	end
 end
 
@@ -1156,6 +1165,9 @@ local function refresh_containers_for_unit(target_unit)
 		if cd and cd.unit == target_unit and container:IsShown() then
 			pcall(container.UpdateAllAuras, container)
 		end
+	end
+	if PitBull4_Aura.RefreshHighlightContainersForUnit then
+		PitBull4_Aura:RefreshHighlightContainersForUnit(target_unit)
 	end
 end
 
@@ -1192,6 +1204,9 @@ function PitBull4_Aura:DrainDeferredContainerRestyles()
 		else
 			pending_restyle_containers[container] = nil
 		end
+	end
+	if self.DrainDeferredHighlightRestyles then
+		self:DrainDeferredHighlightRestyles()
 	end
 end
 

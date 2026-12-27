@@ -38,6 +38,7 @@ PitBull4_LuaTexts.dnd = dnd
 local dead_times = {}
 PitBull4_LuaTexts.dead_times = dead_times
 local player_guid
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 local SafeGUID = PitBull4.Utils.SafeGUID
 local SafeString = PitBull4.Utils.SafeString
 local SafeBoolean = PitBull4.Utils.SafeBoolean
@@ -197,7 +198,7 @@ local s = Status(unit)
 if s then
   return s
 end
-return "%s%%",Percent(HP(unit),MaxHP(unit))]],
+return "%s%%",HPPercent(unit)]],
 		},
 		[L["Mini"]] = {
 			events = {['UNIT_HEALTH']=true,['UNIT_MAXHEALTH']=true},
@@ -231,7 +232,7 @@ if s then
   return s
 end
 local cur, max = HP(unit), MaxHP(unit)
-return "%s/%s || %s%%",Short(cur,true),Short(max,true),Percent(cur,max)]],
+return "%s/%s || %s%%",Short(cur,true),Short(max,true),HPPercent(unit)]],
 		},
 		[L["Informational"]] = {
 			events = {['UNIT_HEALTH']=true,['UNIT_MAXHEALTH']=true,['UNIT_AURA']=true},
@@ -903,18 +904,32 @@ end
 
 local function set_text(font_string, ...)
 	local success = select(1,...) -- first arg is true if user code was successful
+	local num_args = select('#',...)
 	if not success then
 		pcall(geterrorhandler(),select(2,...))
 		font_string:SetText("{err}")
-	elseif select('#',...) > 1 and select(2,...) ~= nil then
-		local success, err = pcall(font_string.SetFormattedText,font_string,select(2,...))
-		if not success then
-			-- hack to add the name of the text that caused the error to the error message and
-			-- to fix the ? for the name of the function we're calling.  xpcall would handle
-			-- the latter for us but it requires a lot of overhead that's just not worth it.
-			local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error:\n"..err:gsub("'%?'","'SetFormattedText'")
-			pcall(geterrorhandler(),output)
-			font_string:SetText("{err}")
+	elseif num_args > 1 then
+		local first_arg = select(2,...)
+		if first_arg ~= nil then
+			local call_ok, err, fn_name
+			if num_args == 2 and not IsValueAccessible(first_arg) then
+				fn_name = "'SetText'"
+				call_ok, err = pcall(font_string.SetText,font_string,first_arg)
+			else
+				fn_name = "'SetFormattedText'"
+				call_ok, err = pcall(font_string.SetFormattedText,font_string,select(2,...))
+			end
+			if not call_ok then
+				-- hack to add the name of the text that caused the error to the error message and
+				-- to fix the ? for the name of the function we're calling.  xpcall would handle
+				-- the latter for us but it requires a lot of overhead that's just not worth it.
+				local safe_err = SafeString(err) or "unknown error"
+				local output = "PitBull4_LuaTexts:"..font_string.frame.layout..":"..font_string.luatexts_name.." caused the following error:\n"..safe_err:gsub("'%?'",fn_name)
+				pcall(geterrorhandler(),output)
+				font_string:SetText("{err}")
+			end
+		else
+			font_string:SetText("")
 		end
 	else
 		-- not enough parameters so just set an empty string
