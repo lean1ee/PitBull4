@@ -2,6 +2,7 @@
 local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local IsValueAccessible = PitBull4.Compat.IsValueAccessible
+local FrameHasUnit = PitBull4.Utils.FrameHasUnit
 
 -- CONSTANTS ----------------------------------------------------------------
 
@@ -77,7 +78,7 @@ function PitBull4_CombatText:UpdateFrame(frame)
 	local font, size = self:GetFont(frame)
 	font_string:SetFont(font, size * font_string.size_modifier, "OUTLINE")
 
-	if frame.force_show and not frame.guid then
+	if frame.force_show and not FrameHasUnit(frame) then
 		font_string:SetText(EXAMPLE_TEXT)
 		font_string.is_example_text = true
 	elseif font_string.is_example_text then

@@ -3,6 +3,7 @@ local PitBull4 = _G.PitBull4
 local L = PitBull4.L
 local IsValueAccessible = PitBull4.Utils.IsValueAccessible
 local SafeBoolean = PitBull4.Utils.SafeBoolean
+local SafeGUID = PitBull4.Utils.SafeGUID
 
 local PitBull4_PhaseIcon = PitBull4:NewModule("PhaseIcon")
 
@@ -75,9 +76,16 @@ function PitBull4_PhaseIcon:GetExampleTexture(frame)
 end
 
 function PitBull4_PhaseIcon:UNIT_PHASE(_, unit)
+	if not unit then
+		return
+	end
 	-- UNIT_PHASE fires for some units at different points than for others.
-	-- So we update by GUID rather than by unit id to increase accuracy
-	self:UpdateForGUID(UnitGUID(unit))
+	-- Update by unit id first (in case UnitGUID is secret), then by GUID when accessible.
+	self:UpdateForUnitID(unit)
+	local guid = SafeGUID(UnitGUID(unit))
+	if guid then
+		self:UpdateForGUID(guid)
+	end
 end
 
 function PitBull4_PhaseIcon:PARTY_MEMBER_ENABLE(_, unit)

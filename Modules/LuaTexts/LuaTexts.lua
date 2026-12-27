@@ -44,6 +44,8 @@ local SafeString = PitBull4.Utils.SafeString
 local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeEqual = PitBull4.Utils.SafeEqual
 local SafeNumber = PitBull4.Utils.SafeNumber
+local GetBestUnitID = PitBull4.Utils.GetBestUnitID
+local FrameHasUnit = PitBull4.Utils.FrameHasUnit
 local predicted_power = true
 local predicted_health = true
 
@@ -74,6 +76,23 @@ local function safe_guid_equal(left, right)
 	end
 
 	return SafeEqual(SafeGUID(left), SafeGUID(right))
+end
+
+local function frame_matches_unit_token(frame, unit, best_unit)
+	if not frame or not unit then
+		return false
+	end
+
+	local frame_unit = frame.unit
+	local frame_best_unit = frame.best_unit
+	if frame_unit == unit or frame_best_unit == unit then
+		return true
+	end
+	if best_unit and (frame_unit == best_unit or frame_best_unit == best_unit) then
+		return true
+	end
+
+	return false
 end
 
 local function safe_unit_flag(func, unit)
@@ -979,7 +998,7 @@ local function update_text(font_string, event)
 	local func = func_cache[code]
 	local ScriptEnv = PitBull4_LuaTexts.ScriptEnv
 
-	if (frame.force_show and not frame.guid and name ~= L["Name"] and name ~= lua_name) or not unit then
+	if (frame.force_show and not FrameHasUnit(frame) and name ~= L["Name"] and name ~= lua_name) or not unit then
 		font_string:SetFormattedText("{%s}", font_string.luatexts_name)
 		return
 	end
@@ -1337,7 +1356,7 @@ function PitBull4_LuaTexts:OnEvent(event, unit, ...)
 	local event_entry = event_cache[event]
 	if not event_entry then return end
 	local event_config = self.db.profile.global.events[event]
-	local all, by_unit, player, pet, guid
+	local all, by_unit, player, pet, guid, safe_unit, best_unit
 
 	if event_config then
 		all, by_unit = event_config.all, event_config.unit
@@ -1348,6 +1367,10 @@ function PitBull4_LuaTexts:OnEvent(event, unit, ...)
 	end
 
 	if by_unit and unit then
+		safe_unit = SafeString(unit)
+		if safe_unit then
+			best_unit = GetBestUnitID(safe_unit) or nil
+		end
 		guid = SafeGUID(UnitGUID(unit))
 	end
 
@@ -1360,8 +1383,12 @@ function PitBull4_LuaTexts:OnEvent(event, unit, ...)
 
 	local pet_guid = pet and SafeGUID(UnitGUID("pet"))
 	for font_string in pairs(event_entry) do
-		local fs_guid = SafeGUID(font_string.frame.guid)
-		if all or (by_unit and safe_guid_equal(fs_guid, guid)) or (player and safe_guid_equal(fs_guid, player_guid)) or (pet and safe_guid_equal(fs_guid, pet_guid)) then
+		local frame = font_string.frame
+		local fs_guid = SafeGUID(frame.guid)
+		if all
+			or (by_unit and (safe_guid_equal(fs_guid, guid) or frame_matches_unit_token(frame, safe_unit, best_unit)))
+			or (player and (safe_guid_equal(fs_guid, player_guid) or ((fs_guid == nil or player_guid == nil) and frame_matches_unit_token(frame, "player"))))
+			or (pet and (safe_guid_equal(fs_guid, pet_guid) or ((fs_guid == nil or pet_guid == nil) and frame_matches_unit_token(frame, "pet")))) then
 			update_text(font_string,event)
 		end
 	end
@@ -1394,7 +1421,9 @@ timerframe:SetScript("OnUpdate", function(self, elapsed)
 		local player_power = SafeNumber(UnitPower("player"))
 		if player_power ~= nil and player_power ~= ScriptEnv.player_power then
 			for font_string in pairs(power_cache) do
-				if safe_guid_equal(font_string.frame.guid, player_guid) then
+				local frame = font_string.frame
+				local fs_guid = SafeGUID(frame.guid)
+				if safe_guid_equal(fs_guid, player_guid) or ((fs_guid == nil or player_guid == nil) and frame_matches_unit_token(frame, "player")) then
 					to_update[font_string] = 0
 				end
 			end
@@ -1403,7 +1432,9 @@ timerframe:SetScript("OnUpdate", function(self, elapsed)
 		if pet_power ~= nil and pet_power ~= ScriptEnv.pet_power then
 			local pet_guid = SafeGUID(UnitGUID("pet"))
 			for font_string in pairs(power_cache) do
-				if safe_guid_equal(font_string.frame.guid, pet_guid) then
+				local frame = font_string.frame
+				local fs_guid = SafeGUID(frame.guid)
+				if safe_guid_equal(fs_guid, pet_guid) or ((fs_guid == nil or pet_guid == nil) and frame_matches_unit_token(frame, "pet")) then
 					to_update[font_string] = 0
 				end
 			end
