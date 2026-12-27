@@ -23,7 +23,14 @@ local filter_types = {}
 PitBull4_Aura.filter_types = filter_types
 
 local safe_boolean = PitBull4.Utils.SafeBoolean
+local safe_number = PitBull4.Utils.SafeNumber
 local safe_string = PitBull4.Utils.SafeString
+local matches_instance_filter = PitBull4_Aura.MatchesInstanceFilter
+local is_aura_mine = PitBull4_Aura.IsAuraMine
+
+local function secret_filter_fallback()
+	return not PitBull4_Aura._evaluating_highlight
+end
 
 local whitelist_values = {
 	['wl'] = L["Whitelist"],
@@ -81,36 +88,36 @@ local function compare_unit(unit,op,value,frame)
 		return not unit
 	elseif op == "friend" then
 		if not unit then return false end
-		return UnitIsFriend(unit,'player')
+		return safe_boolean(UnitIsFriend(unit,'player'), false)
 		-- return not UnitCanAttack("player", unit)
 	elseif op == "enemy" then
 		if not unit then return false end
-		return not UnitIsFriend(unit,'player')
+		return not safe_boolean(UnitIsFriend(unit,'player'), false)
 		-- return UnitCanAttack("player", unit)
 	elseif op == "is" then
 		if not unit then return false end
-		return UnitIsUnit(unit,value)
+		return safe_boolean(UnitIsUnit(unit,value), false)
 	elseif op == "isnot" then
 		if not unit then return false end
-		return not UnitIsUnit(unit,value)
+		return not safe_boolean(UnitIsUnit(unit,value), false)
 	elseif op == "player" then
 		if not unit then return false end
-		return UnitIsPlayer(unit)
+		return safe_boolean(UnitIsPlayer(unit), false)
 	elseif op == "not_player" then
 		if not unit then return false end
-		return not UnitIsPlayer(unit)
+		return not safe_boolean(UnitIsPlayer(unit), false)
 	elseif op == "player_controlled" then
 		if not unit then return false end
-		return UnitPlayerControlled(unit)
+		return safe_boolean(UnitPlayerControlled(unit), false)
 	elseif op == "not_player_controlled" then
 		if not unit then return false end
-		return not UnitPlayerControlled(unit)
+		return not safe_boolean(UnitPlayerControlled(unit), false)
 	elseif op == "other_player_pet" then
 		if not unit then return false end
-		return UnitIsOtherPlayersPet(unit)
+		return safe_boolean(UnitIsOtherPlayersPet(unit), false)
 	elseif op == "not_other_player_pet" then
 		if not unit then return false end
-		return not UnitIsOtherPlayersPet(unit)
+		return not safe_boolean(UnitIsOtherPlayersPet(unit), false)
 	elseif op == "match" then
 		if not unit then return false end
 		return not not string.match(unit,value)
@@ -119,10 +126,10 @@ local function compare_unit(unit,op,value,frame)
 		return not string.match(unit,value)
 	elseif op == "combat" then
 		if not unit then return false end
-		return UnitAffectingCombat(unit)
+		return safe_boolean(UnitAffectingCombat(unit), false)
 	elseif op == "nocombat" then
 		if not unit then return false end
-		return not UnitAffectingCombat(unit)
+		return not safe_boolean(UnitAffectingCombat(unit), false)
 	end
 end
 
@@ -340,7 +347,14 @@ PitBull4_Aura:RegisterFilterType('Meta',L["Meta"],meta_filter,meta_filter_option
 -- Name, allows filtering by the aura name
 local function name_filter(self, entry)
 	local cfg = PitBull4_Aura:GetFilterDB(self)
-	if cfg.name_list[entry.name] then
+	local name = safe_string(entry.name)
+	if name == nil then
+		if entry.is_secret then
+			return secret_filter_fallback()
+		end
+		return not cfg.whitelist and true or nil
+	end
+	if cfg.name_list[name] then
 		if cfg.whitelist then
 			return true
 		else
@@ -437,8 +451,24 @@ end)
 -- Aura Type, Allows filtering by the type of Aura.
 local function aura_type_filter(self, entry)
 	local cfg = PitBull4_Aura:GetFilterDB(self)
-	local dispel_name = entry.dispelName or "nil"
-	if cfg.aura_type_list[dispel_name] then
+	local aura_type_list = cfg.aura_type_list
+	if entry.is_dispel_secret then
+		if not cfg.whitelist then
+			return true
+		end
+		if aura_type_list["nil"] then
+			return true
+		end
+		if entry.isHarmful and entry.unit and entry.raw_auraInstanceID ~= nil then
+			local is_dispellable = matches_instance_filter(entry.unit, entry.raw_auraInstanceID, "HARMFUL|RAID_PLAYER_DISPELLABLE")
+			if is_dispellable ~= nil then
+				return is_dispellable or nil
+			end
+		end
+		return secret_filter_fallback() or nil
+	end
+	local dispel_name = safe_string(entry.dispelName) or "nil"
+	if aura_type_list[dispel_name] then
 		if cfg.whitelist then
 			return true
 		else
@@ -573,7 +603,13 @@ local function count_filter(self, entry)
 	local cfg = PitBull4_Aura:GetFilterDB(self)
 	local operator = cfg.operator
 	local value = cfg.value
-	local count = entry.applications
+	local count = safe_number(entry.applications)
+	if count == nil then
+		if entry.is_secret or entry.is_applications_secret then
+			return secret_filter_fallback()
+		end
+		count = 0
+	end
 	if operator == '>' then
 		return count > value
 	elseif operator == '<' then
@@ -639,7 +675,13 @@ local function duration_filter(self, entry)
 	local operator = cfg.operator
 	local value = cfg.value
 	local units = cfg.time_unit
-	local duration = entry.duration
+	local duration = safe_number(entry.duration)
+	if duration == nil then
+		if entry.is_secret or entry.is_duration_secret then
+			return secret_filter_fallback()
+		end
+		duration = 0
+	end
 	if units == 'h' then
 		value = value * 3600
 	elseif units == 'm' then
@@ -728,9 +770,16 @@ local function time_left_filter(self, entry, frame)
 	local operator = cfg.operator
 	local value = cfg.value
 	local units = cfg.time_unit
-	local duration = entry.duration
-	local expiration_time = entry.expirationTime
-	local time_mod = entry.timeMod
+	local duration = safe_number(entry.duration)
+	local expiration_time = safe_number(entry.expirationTime)
+	local time_mod = safe_number(entry.timeMod, 1)
+	if duration == nil or expiration_time == nil then
+		if entry.is_secret or entry.is_duration_secret then
+			return secret_filter_fallback()
+		end
+		duration = duration or 0
+		expiration_time = expiration_time or 0
+	end
 
 	-- No duration and no expiration time means it never expires
 	-- so it has an infinite amount of time left.  Can't really
@@ -858,12 +907,12 @@ local my_units = {
 local function mine_filter(self, entry)
 	-- local caster = entry.sourceUnit
 	-- local is_mine = caster and (UnitIsUnit("player", caster) or UnitIsOwnerOrControllerOfUnit("player", caster))
+	local source_unit = safe_string(entry.sourceUnit)
+	local is_mine = is_aura_mine(entry) or (source_unit ~= nil and my_units[source_unit]) or false
 	if PitBull4_Aura:GetFilterDB(self).mine then
-		local source_unit = safe_string(entry.sourceUnit)
-		return my_units[source_unit]
+		return is_mine
 	else
-		local source_unit = safe_string(entry.sourceUnit)
-		return not my_units[source_unit]
+		return not is_mine
 	end
 end
 PitBull4_Aura:RegisterFilterType('Mine',L["Mine"],mine_filter, function(self,options)
@@ -1342,7 +1391,14 @@ end)
 -- Spell ID, allows filtering by the spell id that created the aura
 local function id_filter(self, entry)
 	local cfg = PitBull4_Aura:GetFilterDB(self)
-	if cfg.id_list[entry.spellId] then
+	local spell_id = safe_number(entry.spellId)
+	if spell_id == nil then
+		if entry.is_secret then
+			return secret_filter_fallback()
+		end
+		return not cfg.whitelist and true or nil
+	end
+	if cfg.id_list[spell_id] then
 		if cfg.whitelist then
 			return true
 		else
@@ -1448,7 +1504,8 @@ PitBull4_Aura:RegisterFilterType('Spell id',L["Spell id"],id_filter,function(sel
 end)
 
 local function self_buff_filter(self, entry)
-	local is_self_buff = _G.SpellIsSelfBuff and safe_boolean(_G.SpellIsSelfBuff(entry.spellId)) or false
+	local spell_id = safe_number(entry.spellId)
+	local is_self_buff = spell_id and _G.SpellIsSelfBuff and safe_boolean(_G.SpellIsSelfBuff(spell_id)) or false
 	if PitBull4_Aura:GetFilterDB(self).self_buff then
 		return is_self_buff
 	else
@@ -1480,9 +1537,10 @@ end)
 
 local function has_custom_visibility_filter(self, entry, frame)
 	local hasCustom = false
-	if entry.spellId and _G.SpellGetVisibilityInfo then
-		local state = UnitAffectingCombat("player") and "RAID_INCOMBAT" or "RAID_OUTOFCOMBAT"
-		hasCustom = safe_boolean(_G.SpellGetVisibilityInfo(entry.spellId, state)) or false
+	local spell_id = safe_number(entry.spellId)
+	if spell_id and _G.SpellGetVisibilityInfo then
+		local state = safe_boolean(UnitAffectingCombat("player"), false) and "RAID_INCOMBAT" or "RAID_OUTOFCOMBAT"
+		hasCustom = safe_boolean(_G.SpellGetVisibilityInfo(spell_id, state)) or false
 	end
 	if PitBull4_Aura:GetFilterDB(self).custom_visibility then
 		return hasCustom
@@ -1515,11 +1573,13 @@ end)
 
 local function should_show_filter(self, entry, frame)
 	local show = false
-	if entry.spellId and _G.SpellGetVisibilityInfo then
-		local state = UnitAffectingCombat("player") and "RAID_INCOMBAT" or "RAID_OUTOFCOMBAT"
-		local hasCustom, alwaysShowMine, showForMySpec = _G.SpellGetVisibilityInfo(entry.spellId, state)
+	local spell_id = safe_number(entry.spellId)
+	if spell_id and _G.SpellGetVisibilityInfo then
+		local state = safe_boolean(UnitAffectingCombat("player"), false) and "RAID_INCOMBAT" or "RAID_OUTOFCOMBAT"
+		local hasCustom, alwaysShowMine, showForMySpec = _G.SpellGetVisibilityInfo(spell_id, state)
 		local source_unit = safe_string(entry.sourceUnit)
-		show = safe_boolean(hasCustom) and (safe_boolean(showForMySpec) or (safe_boolean(alwaysShowMine) and my_units[source_unit])) or false
+		local is_mine = is_aura_mine(entry) or (source_unit ~= nil and my_units[source_unit]) or false
+		show = safe_boolean(hasCustom) and (safe_boolean(showForMySpec) or (safe_boolean(alwaysShowMine) and is_mine)) or false
 	end
 	if PitBull4_Aura:GetFilterDB(self).should_show then
 		return show

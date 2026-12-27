@@ -11,6 +11,7 @@ local IsPlayerSpell = C_Spell.IsPlayerSpell
 local IsSpellKnown = C_Spell.IsSpellKnown
 local ExpansionAtLeast = PitBull4.Compat.ExpansionAtLeast
 local ExpansionAtMost = PitBull4.Compat.ExpansionAtMost
+local IsValueAccessible = PitBull4.Compat.IsValueAccessible
 
 local player_class = UnitClassBase("player")
 local _, player_race = UnitRace("player")
@@ -619,7 +620,10 @@ function PitBull4_Aura:FilterEntry(name, entry, frame)
 	local filter_func = self.filter_types[filter.filter_type].filter_func
 	local ok, result = pcall(filter_func, name, entry, frame)
 	if ok then
-		return result
+		if not IsValueAccessible(result) then
+			return true
+		end
+		return result and true or false
 	end
 	return true
 end

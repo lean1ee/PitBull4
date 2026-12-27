@@ -3,10 +3,16 @@
 
 local PitBull4 = _G.PitBull4
 local C_Spell = PitBull4.Compat.Spell
+local C_UnitAuras = _G.C_UnitAuras
+local GetAuraDuration = C_UnitAuras and C_UnitAuras.GetAuraDuration
+local GetAuraApplicationDisplayCount = C_UnitAuras and C_UnitAuras.GetAuraApplicationDisplayCount
+local DoesAuraHaveExpirationTime = C_UnitAuras and C_UnitAuras.DoesAuraHaveExpirationTime
 local L = PitBull4.L
+local SafeBoolean = PitBull4.Utils.SafeBoolean
 local SafeNumber = PitBull4.Utils.SafeNumber
 local SafeString = PitBull4.Utils.SafeString
 local ScrubValue = PitBull4.Compat.ScrubValue
+local pcall = _G.pcall
 
 local PitBull4_Aura = PitBull4:GetModule("Aura")
 
@@ -55,6 +61,11 @@ local can_dispel = PitBull4_Aura.can_dispel.player
 
 local is_aura_mine = PitBull4_Aura.IsAuraMine
 local normalize_aura_entry = PitBull4_Aura.NormalizeAuraEntry
+local get_aura_dispel_color_object = PitBull4_Aura.GetAuraDispelColorObject
+
+local function apply_color_object(texture, color_obj)
+	texture:SetVertexColor(color_obj:GetRGBA())
+end
 
 local function set_safe_aura_texture(texture, aura)
 	local ok = pcall(texture.SetTexture, texture, aura.icon)
@@ -94,7 +105,7 @@ local function get_aura_list(list, unit, db, is_buff, frame)
 				break
 			end
 		else
-			entry = normalize_aura_entry(entry, id, set_consolidate)
+			entry = normalize_aura_entry(entry, id, set_consolidate, unit, is_buff)
 			list[index] = entry
 
 			-- Pass the entry through to the Highlight system
@@ -168,6 +179,13 @@ local function get_aura_list_sample(list, unit, max, db, is_buff, is_player)
 		end
 		entry.isHelpful = is_buff
 		entry.isHarmful = not is_buff
+		entry.is_secret = false
+		entry.is_applications_secret = false
+		entry.is_duration_secret = false
+		entry.is_dispel_secret = false
+		entry.auraInstanceID = nil
+		entry.raw_auraInstanceID = nil
+		entry.unit = nil
 		entry.icon = is_buff and sample_buff_icon or sample_debuff_icon
 		entry.applications = i -- count set to index to make order show
 		entry.duration = 0
@@ -282,6 +300,13 @@ local function set_weapon_entry(list, is_enchant, time_left, expiration_time, co
 	entry.weaponEnchantQuality = quality
 	entry.isHelpful = true
 	entry.isHarmful = false
+	entry.is_secret = false
+	entry.is_applications_secret = false
+	entry.is_duration_secret = false
+	entry.is_dispel_secret = false
+	entry.auraInstanceID = nil
+	entry.raw_auraInstanceID = nil
+	entry.unit = "player"
 	entry.name = name
 	entry.icon = texture
 	entry.applications = count
@@ -423,6 +448,10 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 		aura_controls[i] = control
 	end
 
+	local unit = frame.unit
+	local is_secret = aura.is_secret and true or false
+	local raw_instance_id = aura.raw_auraInstanceID
+
 	local is_mine = is_aura_mine(aura)
 	local who = is_mine and "my" or "other"
 	-- No way to know who applied a weapon buff so we have a separate
@@ -433,9 +462,19 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 	local layout = aura.isHelpful and db.layout.buff or db.layout.debuff
 	control:SetFrameLevel(frame:GetFrameLevel() + layout.frame_level)
 
-	local unchanged = aura.index == control.id and aura.expirationTime == control.expiration_time and aura.spellId == control.spell_id and aura.weaponEnchantSlot == control.slot and aura.isHelpful == control.is_buff and is_aura_mine(aura) == control.caster_is_mine and aura.applications == control.count and aura.duration == control.duration and aura.timeMod == control.time_mod
+	local unchanged = not is_secret and not control.is_secret
+		and aura.index == control.id
+		and aura.expirationTime == control.expiration_time
+		and aura.spellId == control.spell_id
+		and aura.weaponEnchantSlot == control.slot
+		and aura.isHelpful == control.is_buff
+		and is_mine == control.caster_is_mine
+		and aura.applications == control.count
+		and aura.duration == control.duration
+		and aura.timeMod == control.time_mod
 
 	control.id = aura.index
+	control.is_secret = is_secret
 	control.is_mine = is_mine
 	control.is_buff = aura.isHelpful
 	control.name = aura.name
@@ -448,6 +487,7 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 	control.caster_is_mine = is_mine
 	control.spell_id = aura.spellId
 	control.aura_instance_id = aura.auraInstanceID
+	control.raw_aura_instance_id = raw_instance_id
 	control.time_mod = aura.timeMod
 	control.should_consolidate = aura.shouldConsolidate
 
@@ -471,9 +511,6 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 
 	local texts = db.texts[rule]
 	local count_text = control.count_text
-	local applications = SafeNumber(aura.applications, 0)
-	local duration = SafeNumber(aura.duration, 0)
-	local expiration_time = SafeNumber(aura.expirationTime, 0)
 	if not unchanged then
 		local count_db = texts.count
 		local font,font_size = frame:GetFont(count_db.font, count_db.size)
@@ -483,45 +520,103 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 		count_text:SetPoint(count_anchor,control,count_anchor,count_db.offset_x,count_db.offset_y)
 		count_text:SetFont(font, font_size, "OUTLINE")
 		count_text:SetTextColor(count_color[1],count_color[2],count_color[3],count_color[4])
-		count_text:SetText(applications > 1 and tostring(applications) or "")
-	elseif applications ~= control._last_applications then
-		count_text:SetText(applications > 1 and tostring(applications) or "")
-	end
-	control._last_applications = applications
-
-	if db.cooldown[rule] and duration > 0 and expiration_time > 0 then
-		local cooldown = control.cooldown
-		-- Avoid updating the cooldown frame if nothing changed to stop the flashing Aura
-		-- problem since 4.0.1.
-		if not unchanged or not cooldown:IsShown() then
-			cooldown:Show()
-			CooldownFrame_Set(cooldown, expiration_time - duration, duration, 1)
-		end
-	else
-		control.cooldown:SetCooldown(0, 0)
-		control.cooldown:Hide()
 	end
 
-	if db.cooldown_text[rule] and duration > 0 then
-		local cooldown_text = control.cooldown_text
-		if not unchanged or not cooldown_text:IsShown() then
-			local cooldown_text_db = texts.cooldown_text
-			local color = cooldown_text_db.color
-			local r,g,b,a = color[1],color[2],color[3],color[4]
-			local font,font_size = frame:GetFont(cooldown_text_db.font, cooldown_text_db.size)
-			cooldown_text:SetFont(font, font_size, "OUTLINE")
-			cooldown_text:ClearAllPoints()
-			local anchor = cooldown_text_db.anchor
-			cooldown_text:SetPoint(anchor,control,anchor,cooldown_text_db.offset_x,cooldown_text_db.offset_y)
-			local color_by_time = cooldown_text_db.color_by_time
-			if not color_by_time then
-				cooldown_text:SetTextColor(r,g,b,a)
-			end
-			cooldown_text.color_by_time = color_by_time
-			PitBull4_Aura:EnableCooldownText(control)
+	if (is_secret or aura.is_applications_secret) and unit and raw_instance_id ~= nil and GetAuraApplicationDisplayCount then
+		local ok_count, display_count = pcall(GetAuraApplicationDisplayCount, unit, raw_instance_id, 2)
+		if ok_count and display_count ~= nil then
+			pcall(count_text.SetText, count_text, display_count)
+		else
+			count_text:SetText("")
 		end
+		control._last_applications = nil
 	else
+		local applications = SafeNumber(aura.applications, 0)
+		if not unchanged or applications ~= control._last_applications then
+			count_text:SetText(applications > 1 and tostring(applications) or "")
+		end
+		control._last_applications = applications
+	end
+
+	local cooldown = control.cooldown
+	local show_cooldown = db.cooldown[rule]
+	local show_cooldown_text = db.cooldown_text[rule]
+
+	if is_secret or aura.is_duration_secret then
 		PitBull4_Aura:DisableCooldownText(control)
+		if cooldown.SetDrawSwipe then
+			cooldown:SetDrawSwipe(show_cooldown and true or false)
+		end
+		cooldown:SetHideCountdownNumbers(not show_cooldown_text)
+
+		if (show_cooldown or show_cooldown_text) and unit and raw_instance_id ~= nil and GetAuraDuration and cooldown.SetCooldownFromDurationObject then
+			local ok_dur, duration_obj = pcall(GetAuraDuration, unit, raw_instance_id)
+			if ok_dur and duration_obj ~= nil then
+				cooldown:Show()
+				pcall(cooldown.SetCooldownFromDurationObject, cooldown, duration_obj, true)
+				if DoesAuraHaveExpirationTime and cooldown.SetAlphaFromBoolean then
+					local ok_exp, has_exp = pcall(DoesAuraHaveExpirationTime, unit, raw_instance_id)
+					if ok_exp and has_exp ~= nil then
+						pcall(cooldown.SetAlphaFromBoolean, cooldown, has_exp, 1, 0)
+					else
+						cooldown:SetAlpha(1)
+					end
+				else
+					cooldown:SetAlpha(1)
+				end
+			else
+				cooldown:SetAlpha(1)
+				cooldown:SetCooldown(0, 0)
+				cooldown:Hide()
+			end
+		else
+			cooldown:SetAlpha(1)
+			cooldown:SetCooldown(0, 0)
+			cooldown:Hide()
+		end
+	else
+		local duration = SafeNumber(aura.duration, 0)
+		local expiration_time = SafeNumber(aura.expirationTime, 0)
+
+		cooldown:SetAlpha(1)
+		if cooldown.SetDrawSwipe then
+			cooldown:SetDrawSwipe(true)
+		end
+		cooldown:SetHideCountdownNumbers(true)
+
+		if show_cooldown and duration > 0 and expiration_time > 0 then
+			-- Avoid updating the cooldown frame if nothing changed to stop the flashing Aura
+			-- problem since 4.0.1.
+			if not unchanged or not cooldown:IsShown() then
+				cooldown:Show()
+				CooldownFrame_Set(cooldown, expiration_time - duration, duration, 1)
+			end
+		else
+			cooldown:SetCooldown(0, 0)
+			cooldown:Hide()
+		end
+
+		if show_cooldown_text and duration > 0 then
+			local cooldown_text = control.cooldown_text
+			if not unchanged or not cooldown_text:IsShown() then
+				local cooldown_text_db = texts.cooldown_text
+				local color = cooldown_text_db.color
+				local r,g,b,a = color[1],color[2],color[3],color[4]
+				local font,font_size = frame:GetFont(cooldown_text_db.font, cooldown_text_db.size)
+				cooldown_text:SetFont(font, font_size, "OUTLINE")
+				cooldown_text:ClearAllPoints()
+				local anchor = cooldown_text_db.anchor
+				cooldown_text:SetPoint(anchor,control,anchor,cooldown_text_db.offset_x,cooldown_text_db.offset_y)
+				local color_by_time = cooldown_text_db.color_by_time
+				if not color_by_time then
+					cooldown_text:SetTextColor(r,g,b,a)
+				end
+				cooldown_text.color_by_time = color_by_time
+				PitBull4_Aura:EnableCooldownText(control)
+			end
+		else
+			PitBull4_Aura:DisableCooldownText(control)
+		end
 	end
 
 	local border_db
@@ -540,13 +635,22 @@ local function set_aura(frame, db, aura_controls, aura, i, is_friend)
 			local r,g,b = GetItemQualityColor(aura.weaponEnchantQuality)
 			border:SetVertexColor(r,g,b)
 		elseif color_type == "type" then
-			local color = colors.type[aura.dispelName or "nil"]
-			if not color then
-				-- Use the Other color if there's not
-				-- a color for the specific debuff type.
-				color = colors.type["nil"]
+			local applied_secret_color = false
+			if (is_secret or aura.is_dispel_secret) and unit and raw_instance_id ~= nil then
+				local color_obj = get_aura_dispel_color_object(unit, raw_instance_id, colors.type)
+				if color_obj ~= nil then
+					applied_secret_color = pcall(apply_color_object, border, color_obj)
+				end
 			end
-			border:SetVertexColor(unpack(color))
+			if not applied_secret_color then
+				local color = colors.type[aura.dispelName or "nil"]
+				if not color then
+					-- Use the Other color if there's not
+					-- a color for the specific debuff type.
+					color = colors.type["nil"]
+				end
+				border:SetVertexColor(unpack(color))
+			end
 		elseif color_type == "caster" then
 			border:SetVertexColor(unpack(colors.caster[who]))
 		elseif color_type == "custom" and border_db.custom_color then
@@ -578,7 +682,7 @@ local function update_auras(frame, db, is_buff)
 		end
 	end
 	local unit = frame.unit
-	local is_friend = unit and UnitIsFriend("player", unit)
+	local is_friend = unit and SafeBoolean(UnitIsFriend("player", unit), false) or false
 	local is_player = unit == "player"
 
 	local max = is_buff and db.max_buffs or db.max_debuffs
@@ -602,7 +706,7 @@ local function update_auras(frame, db, is_buff)
 
 	if frame.force_show then
 		-- config mode so treat sample frames as friendly
-		if not unit or not UnitExists(unit) then
+		if not unit or not SafeBoolean(UnitExists(unit), false) then
 			is_friend = true
 		end
 
@@ -652,6 +756,7 @@ local function format_time(seconds)
 end
 
 local function update_cooldown_text(aura)
+	if aura.is_secret then return end
 	local cooldown_text = aura.cooldown_text
 	if not cooldown_text:IsShown() then return end
 	local expiration_time = aura.expiration_time
@@ -881,8 +986,7 @@ function PitBull4_Aura:UpdateWeaponEnchants(force)
 			if unit == "player" then
 				local db = self:GetLayoutDB(frame)
 				if db.enabled and db.enabled_weapons then
-					self:UpdateAuras(frame)
-					self:LayoutAuras(frame)
+					self:UpdateFrame(frame)
 				end
 			end
 		end
@@ -906,21 +1010,21 @@ end
 function PitBull4_Aura:UpdateFilters()
 	for frame in pairs(timed_filter_update) do
 		timed_filter_update[frame] = nil
-		self:UpdateAuras(frame)
-		self:LayoutAuras(frame)
+		self:UpdateFrame(frame)
 	end
 end
 
 local units_to_update = {}
 
-function PitBull4_Aura:UNIT_AURA(event, unit)
+function PitBull4_Aura:UNIT_AURA(event, unit, update_info)
 	-- UNIT_AURA updates are throttled by collecting them in
-	-- guids_to_update and then updating the relevent frames
-	-- once every 0.2 seconds.  We capture the GUID at the event
-	-- time because the unit ids can change between when we receive
-	-- the event and do the throttled update
+	-- units_to_update and then updating the relevent frames
+	-- once every 0.2 seconds.
 	unit = SafeString(ScrubValue(unit))
 	if unit then
+		if self.HandlePlayerStaleAuras and unit == "player" then
+			self:HandlePlayerStaleAuras(unit, update_info)
+		end
 		units_to_update[unit] = true
 	end
 end
@@ -950,6 +1054,13 @@ function PitBull4_Aura:OnUpdate()
 end
 
 function PitBull4_Aura:UpdateAll()
+	self.InvalidateDispelColorCurve()
+	if self.InvalidateAuraContainerColors then
+		self:InvalidateAuraContainerColors()
+	end
+	if self.MarkAllContainersDirtyStyle then
+		self:MarkAllContainersDirtyStyle()
+	end
 	for frame in PitBull4:IterateFrames() do
 		self:Update(frame)
 	end

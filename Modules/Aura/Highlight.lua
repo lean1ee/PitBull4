@@ -16,6 +16,13 @@ local results, pool = {}, {}
 
 local SafeDispelName = PitBull4_Aura.SafeDispelName
 local NormalizeAuraEntry = PitBull4_Aura.NormalizeAuraEntry
+local GetAuraDispelColorObject = PitBull4_Aura.GetAuraDispelColorObject
+local SafeBoolean = PitBull4.Utils.SafeBoolean
+local pcall = _G.pcall
+
+local function apply_highlight_color_obj(texture, color_obj)
+	texture:SetVertexColor(color_obj:GetRGB())
+end
 
 local function new_result()
 	local t = next(pool)
@@ -62,7 +69,7 @@ function PitBull4_Aura:HighlightFilterIterator(frame, db, is_buff)
 				break
 			end
 		else
-			entry = NormalizeAuraEntry(entry, id, set_consolidate)
+			entry = NormalizeAuraEntry(entry, id, set_consolidate, unit, is_buff)
 
 			self:HighlightFilter(db, entry, frame)
 
@@ -88,14 +95,19 @@ function PitBull4_Aura:HighlightFilter(db, entry, frame)
 			if filter then
 				-- Run the filter and capture the result
 				local filter_func = self.filter_types[filter.filter_type].filter_func
+				self._evaluating_highlight = true
 				local ok, filter_result = pcall(filter_func, filter_name, entry, frame)
-				if ok and filter_result then
+				self._evaluating_highlight = false
+				if ok and SafeBoolean(filter_result, false) then
 					-- Setup an entry in our result table
 					local result = new_result()
 					result.priority = id
 
 					-- Determine the color for the match
 					if highlight_filters_color_by_type[id] then
+						if (entry.is_secret or entry.is_dispel_secret) and entry.unit and entry.raw_auraInstanceID ~= nil then
+							result.color_obj = GetAuraDispelColorObject(entry.unit, entry.raw_auraInstanceID, dispel_type_colors)
+						end
 						local dispel_type = SafeDispelName(entry.dispelName) or "nil"
 						local color = dispel_type_colors[dispel_type]
 						if not color then
@@ -158,7 +170,13 @@ function PitBull4_Aura:SetHighlight(frame, db)
 		aura_highlight:SetBlendMode("ADD")
 		aura_highlight:SetAlpha(0.75)
 		aura_highlight:SetAllPoints(frame)
-		aura_highlight:SetVertexColor(unpack(result.color, 1, 3))
+		local applied_secret_color = false
+		if result.color_obj ~= nil then
+			applied_secret_color = pcall(apply_highlight_color_obj, aura_highlight, result.color_obj)
+		end
+		if not applied_secret_color then
+			aura_highlight:SetVertexColor(unpack(result.color, 1, 3))
+		end
 	else
 		-- No highlight so remove one if we have one showing
 		if aura_highlight then

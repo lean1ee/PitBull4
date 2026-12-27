@@ -34,7 +34,21 @@ local function OnUpdate(self, elapsed)
 	if id > 0 then
 		-- Real Buffs
 		local unit = self:GetUnit()
+		if not unit then return end
 		local filter = self.is_buff and "HELPFUL" or "HARMFUL"
+		local raw_instance_id = self.raw_aura_instance_id
+		if raw_instance_id ~= nil then
+			local tooltip_method = self.is_buff and GameTooltip.SetUnitBuffByAuraInstanceID or GameTooltip.SetUnitDebuffByAuraInstanceID
+			if tooltip_method and pcall(tooltip_method, GameTooltip, unit, raw_instance_id, filter) then
+				return
+			end
+		end
+		if self.is_secret then
+			if GameTooltip.SetUnitAura then
+				pcall(GameTooltip.SetUnitAura, GameTooltip, unit, id, filter)
+			end
+			return
+		end
 		-- Check that the cached id is still refrencing the same aura.
 		-- If not walk the aura tree to find one of the same name so the
 		-- tooltip will match.  UNIT_AURA events are not fired when the
@@ -230,6 +244,16 @@ end, function(control)
 	-- onDelete
 	control:SetScript("OnUpdate", nil)
 	PitBull4_Aura:DisableCooldownText(control)
+	control.is_secret = nil
+	control.raw_aura_instance_id = nil
+	control._last_applications = nil
+	if control.cooldown then
+		control.cooldown:SetAlpha(1)
+		if control.cooldown.SetDrawSwipe then
+			control.cooldown:SetDrawSwipe(true)
+		end
+		control.cooldown:SetHideCountdownNumbers(true)
+	end
 
 	local group = control:GetParent().masque_group
 	if group then

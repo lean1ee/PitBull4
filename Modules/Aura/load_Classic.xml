@@ -7,6 +7,7 @@
 	<Script file="FilterTypes.lua"/>
 	<Script file="Filter.lua"/>
 	<Script file="Highlight.lua"/>
+	<Script file="AuraContainer.lua"/>
 	<Script file="Update.lua"/>
 	<Script file="Layout.lua"/>
 	<Script file="Skin.lua"/>

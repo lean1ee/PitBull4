@@ -160,14 +160,19 @@ WoW Forever / Midnight can return **secret values** (tainted/opaque values whose
 
 ### Aura (`Modules/Aura/`)
 Loaded via `Modules/Aura/load_Classic.xml`. Module type: `"custom"`.
+- **Native 12.1 / Forever `AuraContainer` Backend (`AuraContainer.lua`)**:
+  - `UsesAuraContainer()` loads `Blizzard_AuraContainer` on demand and probes `CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")`.
+  - When active on live frames (`not frame.force_show`), `UpdateFrame` clears legacy aura controls and drives lazy per-frame `aura_buff_container` / `aura_debuff_container` widgets managed natively by the C++ engine in combat (avoiding `DenyTaintedAccessWhenAurasAreSecret` on `C_UnitAuras.*` while `C_Secrets.ShouldAurasBeSecret()` is true).
+  - Maps PitBull4 layout settings (mirroring, anchors/sides, growth axis/direction, wrapping, spacing, `size_to_fit`, `my_size`/`size`, caps, sorting, cooldowns, `C_StringUtil.CreateNumericRuleFormatter` duration text, application count, `PreserveAsset` dispel borders, tooltips, right-click cancel, and `AddItemEnchantment`) onto add-only `"my"` (`PLAYER`) and `"other"` (`!PLAYER`) groups.
+  - Uses weak tables for container/button state, defers post-init restyles while auras are secret until `PLAYER_REGEN_ENABLED` / zone / encounter lift, refreshes dynamic units (`target`, `focus`, `pet`, `boss*`) via `UpdateAllAuras()`, and falls back to the legacy sample path when `frame.force_show` (Config Mode) is enabled.
 - **Centralized helpers in `Aura.lua`**:
-  - `GetAccessibleAuraDataByIndex(unit, index, filter)` -> `(aura, is_secret)`: checks `MAX_AURA_SCAN_INDEX` (255), `C_Secrets.ShouldUnitAuraIndexBeSecret`, `pcall(C_UnitAuras.GetAuraDataByIndex, ...)`, and `is_secret_aura_table(aura)`. Returns `(nil, true)` to skip a secret index without terminating the scan, or `(nil, false)` at end of list.
-  - `GetAccessibleAuraDataByAuraInstanceID(unit, aura_instance_id)`: guards with `ShouldUnitAuraInstanceBeSecret` and `is_secret_aura_table`.
-  - `NormalizeAuraEntry(entry, index, set_consolidate)`: coerces all aura fields (`name`, `spellId`, `auraInstanceID`, `applications`, `duration`, `expirationTime`, `timeMod`, boolean flags, `dispelName` via `SafeDispelName`, `sourceUnit`) with `Safe*` helpers.
-  - `SafeDispelName(value)` & `IsAuraMine(entry)`.
-- **Update & Sorting (`Update.lua`)**:
+  - `GetAccessibleAuraDataByIndex(unit, index, filter)` and `GetAccessibleAuraDataByAuraInstanceID(unit, aura_instance_id)`: wrap `C_UnitAuras` calls in `pcall` and skip only inaccessible tables (breaking on `nil`).
+  - `NormalizeAuraEntry(entry, index, set_consolidate, unit, is_buff)`: coerces accessible fields with `Safe*` helpers while preserving raw `icon` / `raw_auraInstanceID` and per-field secret flags (`is_secret`, `is_applications_secret`, `is_duration_secret`, `is_dispel_secret`) and resolving ownership via `MatchesInstanceFilter` (`C_UnitAuras.IsAuraFilteredOutByInstanceID`).
+  - `SafeDispelName(value)`, `IsAuraMine(entry)`, and cached `ColorCurve`-backed `GetAuraDispelColorObject`.
+- **Legacy Update, Sorting & Config Mode (`Update.lua`)**:
+  - Used for `frame.force_show` (sample auras) and clients without `Blizzard_AuraContainer`.
   - `get_aura_list` scans `HELPFUL`/`HARMFUL`, normalizes entries, feeds `HighlightFilter` if `db.highlight`, and filters via `PitBull4_Aura:FilterEntry`.
-  - `set_safe_aura_texture` wraps `SetTexture` in `pcall` with `C_Spell.GetSpellTexture` and sample-icon fallbacks.
+  - `set_safe_aura_texture` wraps `SetTexture` in `pcall` with `C_Spell.GetSpellTexture` and sample-icon fallbacks; `set_aura` also supports secret-field sinks (`GetAuraDuration` + `SetCooldownFromDurationObject`, `GetAuraApplicationDisplayCount`, `GetAuraDispelColorObject`).
   - `aura_sort` sorts by weapon enchant slot -> `is_aura_mine` -> dispel type (dispellable first) -> real vs sample -> `spellId` -> `auraInstanceID` -> `index` (explicitly avoids `aura.name` comparison).
   - `Aura.lua`'s `timerFrame` ticks every 0.2s for `OnUpdate` (weapon enchants / timed updates) and manages `UpdateCooldownTexts`.
 - **Filters (`Filter.lua`, `FilterTypes.lua`, `FilterEditor.lua`)**:
